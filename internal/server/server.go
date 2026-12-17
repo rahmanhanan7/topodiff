@@ -122,6 +122,14 @@ func pickDefaultBase(refs []string) string {
 
 func (s *Server) computeDiff(baseRef, headRef string, allowCache bool) (*diff.DiffResult, error) {
 	if s.cfg.Mode == "dir" {
+		if allowCache {
+			s.mu.RLock()
+			cached, ok := s.cache["dir"]
+			s.mu.RUnlock()
+			if ok {
+				return cached, nil
+			}
+		}
 		b, err := loader.LoadFromPath(s.cfg.BasePath)
 		if err != nil {
 			return nil, err
@@ -130,11 +138,23 @@ func (s *Server) computeDiff(baseRef, headRef string, allowCache bool) (*diff.Di
 		if err != nil {
 			return nil, err
 		}
-		return diff.Compare(b, h, s.cfg.BasePath, s.cfg.HeadPath), nil
+		res := diff.Compare(b, h, s.cfg.BasePath, s.cfg.HeadPath)
+		s.mu.Lock()
+		s.cache["dir"] = res
+		s.mu.Unlock()
+		return res, nil
 	}
 
 	if baseRef == "" {
 		baseRef = s.cfg.DefaultBase
+	}
+	if baseRef == "" {
+		refs, err := loader.ListGitRefs(s.cfg.RepoRoot)
+		if err == nil {
+			baseRef = pickDefaultBase(refs)
+		} else {
+			baseRef = "HEAD"
+		}
 	}
 	if headRef == "" {
 		headRef = s.cfg.DefaultHead
@@ -185,7 +205,9 @@ func (s *Server) computeDiff(baseRef, headRef string, allowCache bool) (*diff.Di
 func (s *Server) handleDiff(w http.ResponseWriter, r *http.Request) {
 	baseRef := r.URL.Query().Get("base")
 	headRef := r.URL.Query().Get("head")
-	res, err := s.computeDiff(baseRef, headRef, true)
+	// Refresh dir mode on explicit /api/diff calls; Git committed refs still use cache.
+	allowCache := s.cfg.Mode != "dir"
+	res, err := s.computeDiff(baseRef, headRef, allowCache)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return

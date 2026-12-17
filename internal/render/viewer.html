@@ -7,7 +7,7 @@
 <style>
   :root {
     --bg: #f8fafc;
-    --canvas-dot: #cbd5e1;
+    --dot: #cbd5e1;
     --surface: #ffffff;
     --surface-2: #f1f5f9;
     --border: #e2e8f0;
@@ -18,59 +18,43 @@
     --accent-soft: #eff6ff;
 
     --added: #16a34a;
-    --added-bg: #f0fdf4;
-    --added-border: #86efac;
-
+    --added-soft: #dcfce7;
     --modified: #d97706;
-    --modified-bg: #fffbeb;
-    --modified-border: #fcd34d;
-
+    --modified-soft: #fef3c7;
     --removed: #dc2626;
-    --removed-bg: #fef2f2;
-    --removed-border: #fca5a5;
+    --removed-soft: #fee2e2;
+    --unchanged: #94a3b8;
 
-    --unchanged: #64748b;
-    --unchanged-bg: #ffffff;
-    --unchanged-border: #cbd5e1;
-
-    --group-bg: rgba(241, 245, 249, 0.78);
-    --group-border: #cbd5e1;
-    --shadow: 0 1px 3px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04);
+    --group-bg: rgba(241, 245, 249, 0.55);
+    --group-border: #e2e8f0;
+    --shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
     --code-bg: #0f172a;
   }
 
   [data-theme="dark"] {
-    --bg: #0b1120;
-    --canvas-dot: #1e293b;
+    --bg: #090d16;
+    --dot: #1e293b;
     --surface: #111827;
     --surface-2: #1e293b;
-    --border: #273244;
-    --border-strong: #374151;
-    --text: #f1f5f9;
+    --border: #232e42;
+    --border-strong: #334155;
+    --text: #f8fafc;
     --muted: #94a3b8;
     --accent: #38bdf8;
     --accent-soft: rgba(56, 189, 248, 0.14);
 
     --added: #22c55e;
-    --added-bg: #0d261a;
-    --added-border: #16a34a;
-
+    --added-soft: rgba(34, 197, 94, 0.15);
     --modified: #f59e0b;
-    --modified-bg: #291f0a;
-    --modified-border: #d97706;
-
+    --modified-soft: rgba(245, 158, 11, 0.15);
     --removed: #ef4444;
-    --removed-bg: #2a1215;
-    --removed-border: #dc2626;
-
+    --removed-soft: rgba(239, 68, 68, 0.15);
     --unchanged: #64748b;
-    --unchanged-bg: #161f30;
-    --unchanged-border: #334155;
 
-    --group-bg: rgba(17, 24, 39, 0.68);
-    --group-border: #293548;
-    --shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
-    --code-bg: #070b14;
+    --group-bg: rgba(17, 24, 39, 0.5);
+    --group-border: #1e293b;
+    --shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+    --code-bg: #070b13;
   }
 
   * { box-sizing: border-box; }
@@ -78,115 +62,123 @@
     margin: 0; padding: 0; height: 100%; width: 100%;
     background: var(--bg); color: var(--text);
     font-family: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
     overflow: hidden;
   }
 
   .app { display: flex; flex-direction: column; height: 100vh; }
 
   header {
-    display: flex; align-items: center; justify-content: space-between; gap: 10px;
-    padding: 9px 16px; background: var(--surface); border-bottom: 1px solid var(--border);
-    flex-wrap: wrap; z-index: 10;
+    height: 50px; min-height: 50px;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 0 16px; background: var(--surface); border-bottom: 1px solid var(--border);
+    z-index: 20;
   }
-  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15px; }
-  .brand-logo {
-    width: 24px; height: 24px; border-radius: 6px; display: grid; place-items: center;
-    background: var(--accent); color: #fff; font-size: 13px; font-weight: 800;
-  }
+  .header-left, .header-right { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .brand { font-weight: 700; font-size: 14px; letter-spacing: -0.02em; }
   .ref-pill {
-    font-size: 12px; font-weight: 500; padding: 3px 10px; border-radius: 6px;
-    background: var(--surface-2); color: var(--muted); border: 1px solid var(--border);
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px; color: var(--muted); padding: 3px 8px; border-radius: 6px;
+    background: var(--surface-2); font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px;
   }
+  .source-badges { display: inline-flex; align-items: center; gap: 6px; }
+  .src-chip {
+    height: 26px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--border);
+    background: var(--surface); color: var(--text); font-size: 11.5px; font-weight: 600;
+    display: inline-flex; align-items: center; gap: 5px; cursor: pointer;
+  }
+  .src-chip:hover { background: var(--surface-2); }
+  .src-chip.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+  .src-chip svg { display: block; flex-shrink: 0; }
+
   .serve-controls { display: none; align-items: center; gap: 6px; }
   .serve-controls.visible { display: flex; }
   select.ref-select {
     background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
-    border-radius: 6px; padding: 4px 8px; font-size: 12px;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; max-width: 155px;
+    border-radius: 6px; padding: 4px 8px; font-size: 11.5px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; max-width: 140px;
   }
 
-  .filters { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .segmented {
+    display: inline-flex; align-items: center; padding: 3px; border-radius: 8px;
+    background: var(--surface-2); gap: 2px;
+  }
+  .seg-btn {
+    border: none; background: transparent; color: var(--muted);
+    padding: 4px 10px; border-radius: 6px; font-size: 12px; font-weight: 500;
+    cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+    font-variant-numeric: tabular-nums;
+  }
+  .seg-btn:hover { color: var(--text); }
+  .seg-btn.active { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,0.06); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+
   .btn {
-    padding: 5px 10px; border-radius: 7px; border: 1px solid var(--border);
+    height: 30px; padding: 0 10px; border-radius: 7px; border: 1px solid var(--border);
     background: var(--surface); color: var(--text); cursor: pointer; font-size: 12px; font-weight: 500;
-    transition: all 0.12s ease; display: inline-flex; align-items: center; gap: 5px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
   }
-  .btn:hover { background: var(--surface-2); border-color: var(--border-strong); }
-  .btn.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
-  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .btn:hover { background: var(--surface-2); }
+  .btn.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
 
-  .controls { display: flex; gap: 7px; align-items: center; flex-wrap: wrap; }
   input.search {
+    height: 30px; width: 170px; padding: 0 10px;
     background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
-    border-radius: 7px; padding: 6px 10px; font-size: 12px; width: 175px;
+    border-radius: 7px; font-size: 12px;
   }
   input.search:focus { outline: none; border-color: var(--accent); background: var(--surface); }
 
-  .workspace { display: flex; flex: 1; min-height: 0; }
-
-  aside.sidebar {
-    width: 275px; min-width: 235px; background: var(--surface); border-right: 1px solid var(--border);
-    display: flex; flex-direction: column; min-height: 0;
-  }
-  .side-section { padding: 12px 14px; border-bottom: 1px solid var(--border); }
-  .side-title {
-    font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;
-    color: var(--muted); margin-bottom: 8px; display: flex; justify-content: space-between;
-  }
-  .risk-card {
-    padding: 8px 10px; border-radius: 8px; font-size: 12px; line-height: 1.4;
-    border: 1px solid var(--border); background: var(--surface-2); margin-bottom: 6px; cursor: pointer;
-  }
-  .risk-card:last-child { margin-bottom: 0; }
-  .risk-card.high { border-left: 3px solid var(--removed); background: var(--removed-bg); }
-  .risk-card.medium { border-left: 3px solid var(--modified); background: var(--modified-bg); }
-  .risk-badge { font-size: 10px; font-weight: 700; letter-spacing: 0.04em; display: block; margin-bottom: 2px; }
-
-  .node-list { flex: 1; overflow-y: auto; padding: 10px 12px; }
-  .list-group-label {
-    font-size: 11px; font-weight: 600; color: var(--muted); margin: 10px 4px 6px;
-    text-transform: uppercase; letter-spacing: 0.04em;
-  }
-  .list-group-label:first-child { margin-top: 2px; }
-  .list-item {
-    display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    padding: 7px 9px; border-radius: 7px; cursor: pointer; font-size: 12.5px; margin-bottom: 3px;
-    border: 1px solid transparent;
-  }
-  .list-item:hover { background: var(--surface-2); }
-  .list-item.selected { background: var(--accent-soft); border-color: var(--accent); }
-  .list-item-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
-  .list-item-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .list-item-kind { font-size: 10.5px; color: var(--muted); flex-shrink: 0; }
-  .status-tag {
-    font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 4px; flex-shrink: 0;
-  }
-  .status-tag.added { color: var(--added); background: var(--added-bg); }
-  .status-tag.modified { color: var(--modified); background: var(--modified-bg); }
-  .status-tag.removed { color: var(--removed); background: var(--removed-bg); }
-  .status-tag.unchanged { color: var(--muted); background: var(--surface-2); }
+  .workspace { display: flex; flex: 1; min-height: 0; position: relative; }
 
   .canvas-wrap {
     flex: 1; position: relative; overflow: hidden; cursor: grab;
     background-color: var(--bg);
-    background-image: radial-gradient(var(--canvas-dot) 1px, transparent 1px);
-    background-size: 20px 20px;
+    background-image: radial-gradient(var(--dot) 1px, transparent 1px);
+    background-size: 22px 22px;
   }
   .canvas-wrap.grabbing { cursor: grabbing; }
   .canvas-wrap.pointer { cursor: pointer; }
   canvas#topo-canvas { width: 100%; height: 100%; display: block; }
 
-  .canvas-toolbar {
-    position: absolute; bottom: 14px; left: 14px; display: flex; gap: 10px; align-items: center;
-    padding: 7px 12px; border-radius: 9px; background: var(--surface); border: 1px solid var(--border);
-    box-shadow: var(--shadow); font-size: 11.5px; color: var(--muted); pointer-events: none;
+  /* Minimal Risk Alerts (only shown if risks exist) */
+  .risk-bar {
+    position: absolute; top: 14px; left: 14px; max-width: 340px; z-index: 5;
+    display: flex; flex-direction: column; gap: 6px;
   }
-  .canvas-toolbar span { display: inline-flex; align-items: center; gap: 5px; }
+  .risk-chip {
+    padding: 7px 10px; border-radius: 8px; font-size: 12px; line-height: 1.35;
+    background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow);
+    cursor: pointer;
+  }
+  .risk-chip.high { border-left: 3px solid var(--removed); }
+  .risk-chip.medium { border-left: 3px solid var(--modified); }
+  .risk-chip strong { font-size: 10.5px; letter-spacing: 0.03em; display: block; margin-bottom: 1px; }
+  .risk-chip.high strong { color: var(--removed); }
+  .risk-chip.medium strong { color: var(--modified); }
 
+  /* Minimal Zoom Dock */
+  .hud-dock {
+    position: absolute; bottom: 14px; left: 14px; display: flex; align-items: center; gap: 2px;
+    padding: 3px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border);
+    box-shadow: var(--shadow); z-index: 5;
+  }
+  .hud-btn {
+    border: none; background: transparent; color: var(--muted); height: 26px; min-width: 26px;
+    padding: 0 7px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer;
+  }
+  .hud-btn:hover { background: var(--surface-2); color: var(--text); }
+
+  .empty-banner {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    padding: 14px 20px; border-radius: 10px; background: var(--surface);
+    border: 1px solid var(--border); font-size: 13px; color: var(--muted); display: none;
+  }
+  .empty-banner.visible { display: block; }
+
+  /* Focused Right Inspector */
   aside.inspector {
-    width: 410px; max-width: 42vw; background: var(--surface); border-left: 1px solid var(--border);
-    display: flex; flex-direction: column; min-height: 0;
+    width: 400px; max-width: 44vw; background: var(--surface); border-left: 1px solid var(--border);
+    display: flex; flex-direction: column; min-height: 0; z-index: 15;
   }
   aside.inspector.hidden { display: none; }
   .insp-head {
@@ -194,28 +186,30 @@
     display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
   }
   .insp-title { font-size: 15px; font-weight: 700; word-break: break-word; }
-  .insp-sub { font-size: 12px; color: var(--muted); margin-top: 4px; display: flex; gap: 6px; align-items: center; }
+  .insp-sub { font-size: 12px; color: var(--muted); margin-top: 4px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .status-pill { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 999px; }
+  .status-pill.added { color: var(--added); background: var(--added-soft); }
+  .status-pill.modified { color: var(--modified); background: var(--modified-soft); }
+  .status-pill.removed { color: var(--removed); background: var(--removed-soft); }
+  .status-pill.unchanged { color: var(--muted); background: var(--surface-2); }
+
   .insp-body { padding: 14px 16px; overflow-y: auto; flex: 1; font-size: 12.5px; }
   .section { margin-bottom: 18px; }
+  .section-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
   .section h4 {
-    margin: 0 0 8px 0; font-size: 11px; text-transform: uppercase;
-    letter-spacing: 0.06em; color: var(--muted);
+    margin: 0; font-size: 11px; text-transform: uppercase;
+    letter-spacing: 0.05em; color: var(--muted); font-weight: 600;
   }
   .delta-row {
-    padding: 6px 9px; border-radius: 6px; background: var(--surface-2); border: 1px solid var(--border);
+    padding: 6px 9px; border-radius: 6px; background: var(--surface-2);
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; margin-bottom: 5px;
     word-break: break-word;
   }
-  .kv-grid { display: flex; flex-wrap: wrap; gap: 6px; }
-  .kv-chip {
-    background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px;
-    padding: 4px 8px; font-size: 11.5px;
-  }
   .rel-item {
-    padding: 7px 10px; border-radius: 7px; background: var(--surface-2); border: 1px solid var(--border);
+    padding: 7px 10px; border-radius: 7px; background: var(--surface-2);
     margin-bottom: 5px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 8px;
   }
-  .rel-item:hover { border-color: var(--accent); }
+  .rel-item:hover { outline: 1px solid var(--accent); }
   pre.diff-box {
     margin: 0; padding: 10px 12px; background: var(--code-bg); color: #e2e8f0;
     border-radius: 8px; overflow-x: auto; font-size: 11.5px; line-height: 1.5;
@@ -225,60 +219,56 @@
   .d-del { color: #f87171; display: block; background: rgba(239, 68, 68, 0.14); }
   .d-hunk { color: #38bdf8; display: block; }
   .d-ctx { color: #94a3b8; display: block; }
+
+  @media (max-width: 860px) {
+    .segmented .seg-label, .ref-pill { display: none; }
+  }
 </style>
 </head>
 <body>
 <div class="app">
   <header>
-    <div class="brand">
-      <div class="brand-logo">T</div>
-      <span>topodiff</span>
-      <span class="ref-pill" id="ref-badge">loading...</span>
+    <div class="header-left">
+      <span class="brand">topodiff</span>
+      <span class="ref-pill" id="ref-badge">loading…</span>
+      <div class="source-badges" id="source-badges"></div>
       <div class="serve-controls" id="serve-controls">
-        <select class="ref-select" id="base-select" title="Base ref"></select>
+        <select class="ref-select" id="base-select"></select>
         <span style="color:var(--muted);font-size:12px">→</span>
-        <select class="ref-select" id="head-select" title="Head ref"></select>
+        <select class="ref-select" id="head-select"></select>
         <button class="btn" id="refresh-btn">Refresh</button>
-        <button class="btn" id="watch-btn" title="Auto-refresh every 2s">Live: Off</button>
+        <button class="btn" id="watch-btn">Live: Off</button>
       </div>
     </div>
 
-    <div class="filters" id="filter-bar">
-      <button class="btn active" data-filter="all">All (<span id="cnt-all">0</span>)</button>
-      <button class="btn" data-filter="changed">Changed (<span id="cnt-changed">0</span>)</button>
-      <button class="btn" data-filter="added"><i class="dot" style="background:var(--added)"></i>Added (<span id="cnt-added">0</span>)</button>
-      <button class="btn" data-filter="modified"><i class="dot" style="background:var(--modified)"></i>Modified (<span id="cnt-modified">0</span>)</button>
-      <button class="btn" data-filter="removed"><i class="dot" style="background:var(--removed)"></i>Removed (<span id="cnt-removed">0</span>)</button>
+    <div class="segmented" id="filter-bar">
+      <button class="seg-btn active" data-filter="all">All <span id="cnt-all">0</span></button>
+      <button class="seg-btn" data-filter="changed">Changed <span id="cnt-changed">0</span></button>
+      <button class="seg-btn" data-filter="added"><i class="dot" style="background:var(--added)"></i><span class="seg-label">Added</span> <span id="cnt-added">0</span></button>
+      <button class="seg-btn" data-filter="modified"><i class="dot" style="background:var(--modified)"></i><span class="seg-label">Modified</span> <span id="cnt-modified">0</span></button>
+      <button class="seg-btn" data-filter="removed"><i class="dot" style="background:var(--removed)"></i><span class="seg-label">Removed</span> <span id="cnt-removed">0</span></button>
     </div>
 
-    <div class="controls">
-      <input class="search" id="search-box" type="search" placeholder="Search component..." />
-      <button class="btn" id="labels-btn" title="Toggle connection labels">Labels: Changed</button>
-      <button class="btn" id="fit-btn">Fit View</button>
-      <button class="btn" id="theme-btn">Dark</button>
+    <div class="header-right">
+      <input class="search" id="search-box" type="search" placeholder="Search…" />
+      <button class="btn" id="fit-btn" title="Fit view (F)">Fit</button>
+      <button class="btn" id="theme-btn" title="Toggle theme">☾</button>
     </div>
   </header>
 
   <div class="workspace">
-    <aside class="sidebar">
-      <div class="side-section">
-        <div class="side-title">
-          <span>Blast Radius &amp; Risks</span>
-          <span id="risk-count">0</span>
-        </div>
-        <div id="risk-list"></div>
-      </div>
-      <div class="node-list" id="node-list"></div>
-    </aside>
-
     <div class="canvas-wrap" id="canvas-wrap">
+      <div class="risk-bar" id="risk-bar"></div>
       <canvas id="topo-canvas"></canvas>
-      <div class="canvas-toolbar">
-        <span><i class="dot" style="background:var(--added)"></i>Added</span>
-        <span><i class="dot" style="background:var(--modified)"></i>Modified</span>
-        <span><i class="dot" style="background:var(--removed)"></i>Removed</span>
-        <span><i class="dot" style="background:var(--unchanged)"></i>Unchanged</span>
-        <span>· Drag to pan · Scroll to zoom · Click node to inspect</span>
+
+      <div class="empty-banner" id="empty-banner">
+        No components match this filter.
+      </div>
+
+      <div class="hud-dock">
+        <button class="hud-btn" id="zoom-out-btn" title="Zoom out (-)">−</button>
+        <button class="hud-btn" id="zoom-pct-btn" title="Reset zoom (0)">100%</button>
+        <button class="hud-btn" id="zoom-in-btn" title="Zoom in (+)">+</button>
       </div>
     </div>
 
@@ -288,7 +278,7 @@
           <div class="insp-title" id="insp-title"></div>
           <div class="insp-sub" id="insp-sub"></div>
         </div>
-        <button class="btn" id="insp-close">✕</button>
+        <button class="btn" id="insp-close" title="Close (Esc)">✕</button>
       </div>
       <div class="insp-body" id="insp-body"></div>
     </aside>
@@ -321,15 +311,15 @@ const state = {
   data: null,
   nodeMap: new Map(),
   filter: "all",
+  sourceFilter: "",
   query: "",
   selectedId: null,
   hoverId: null,
-  labelMode: "changed",
   theme: "light",
   tx: 40,
   ty: 40,
   scale: 1,
-  layout: { pos: new Map(), groupBoxes: [], visibleNodes: [], visibleEdges: [] },
+  layout: { pos: new Map(), groupBoxes: [], visibleNodes: [], visibleEdges: [], edgeAnchors: new Map(), bounds: { maxX: 400, maxY: 300 } },
   liveWatch: false,
   watchTimer: null,
   lastHash: "",
@@ -358,9 +348,10 @@ function shortDelta(nd) {
   if (nd.status === "added") {
     if (an.metadata?.image) return shortImage(an.metadata.image);
     if (an.metadata?.hosts?.length) return an.metadata.hosts[0];
-    return "New component";
+    if (an.metadata?.storage) return an.metadata.storage;
+    return "";
   }
-  if (nd.status === "removed") return "Removed";
+  if (nd.status === "removed") return "removed";
   if (nd.status === "modified" && nd.changes && nd.changes.length) {
     const first = nd.changes[0];
     if (first.startsWith("image: ") && first.includes(" -> ")) {
@@ -369,10 +360,7 @@ function shortDelta(nd) {
     }
     return first.replace(" -> ", " → ");
   }
-  if (an.metadata?.image) return shortImage(an.metadata.image);
-  if (an.metadata?.ports?.length) return an.metadata.ports.join(", ");
-  if (an.metadata?.storage) return an.metadata.storage;
-  return an.file_path || an.kind;
+  return "";
 }
 
 async function decodeGzipBase64JSON(b64) {
@@ -396,11 +384,12 @@ function computeSwimlaneLayout(nodes, edges) {
     groups.get(gk).push(nd);
   }
 
-  const cardW = 228, cardH = 74, colGap = 86, rowGap = 22;
-  const padX = 28, padTop = 44, padBottom = 24, groupGapY = 32;
+  const cardW = 216, cardH = 66, colGap = 88, rowGap = 20;
+  const padX = 28, padTop = 44, padBottom = 24, groupGapY = 26;
   const pos = new Map();
   const groupBoxes = [];
   let cursorY = 0;
+  let maxCanvasX = 400;
 
   for (const gk of [...groups.keys()].sort((a, b) => a.localeCompare(b))) {
     const gNodes = groups.get(gk);
@@ -466,21 +455,50 @@ function computeSwimlaneLayout(nodes, edges) {
 
     const boxW = Math.max(300, padX * 2 + colKeys.length * cardW + Math.max(0, colKeys.length - 1) * colGap);
     const boxH = padTop + maxRows * cardH + Math.max(0, maxRows - 1) * rowGap + padBottom;
-    groupBoxes.push({ title: gk, x: 0, y: cursorY, w: boxW, h: boxH, count: gNodes.length });
+    const gSource = activeNode(gNodes[0]).source;
+    groupBoxes.push({ title: gk, source: gSource, x: 0, y: cursorY, w: boxW, h: boxH });
+    maxCanvasX = Math.max(maxCanvasX, boxW);
     cursorY += boxH + groupGapY;
   }
 
-  return { pos, groupBoxes };
+  const outByNode = new Map();
+  const inByNode = new Map();
+  for (const ed of edges) {
+    if (!pos.has(ed.edge.source) || !pos.has(ed.edge.target)) continue;
+    if (!outByNode.has(ed.edge.source)) outByNode.set(ed.edge.source, []);
+    if (!inByNode.has(ed.edge.target)) inByNode.set(ed.edge.target, []);
+    outByNode.get(ed.edge.source).push(ed);
+    inByNode.get(ed.edge.target).push(ed);
+  }
+
+  const edgeAnchors = new Map();
+  for (const ed of edges) edgeAnchors.set(ed.id, { sy: 0.5, ty: 0.5 });
+
+  for (const [, list] of outByNode) {
+    list.sort((a, b) => pos.get(a.edge.target).y - pos.get(b.edge.target).y);
+    list.forEach((ed, idx) => {
+      edgeAnchors.get(ed.id).sy = list.length === 1 ? 0.5 : 0.3 + (0.4 * idx) / (list.length - 1);
+    });
+  }
+  for (const [, list] of inByNode) {
+    list.sort((a, b) => pos.get(a.edge.source).y - pos.get(b.edge.source).y);
+    list.forEach((ed, idx) => {
+      edgeAnchors.get(ed.id).ty = list.length === 1 ? 0.5 : 0.3 + (0.4 * idx) / (list.length - 1);
+    });
+  }
+
+  return { pos, groupBoxes, edgeAnchors, bounds: { maxX: maxCanvasX, maxY: Math.max(200, cursorY - groupGapY) } };
 }
 
 function visibleNodes() {
   if (!state.data) return [];
   const q = state.query.trim().toLowerCase();
   return (state.data.nodes || []).filter(nd => {
+    const an = activeNode(nd);
+    if (state.sourceFilter && an.source !== state.sourceFilter) return false;
     if (state.filter === "changed" && nd.status === "unchanged") return false;
     if (["added", "modified", "removed"].includes(state.filter) && nd.status !== state.filter) return false;
     if (q) {
-      const an = activeNode(nd);
       const hay = `${an.name} ${an.kind} ${an.namespace || ""} ${an.source}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
@@ -493,26 +511,44 @@ function rebuildLayout(fit = false) {
   const nodes = visibleNodes();
   const visibleIds = new Set(nodes.map(n => n.id));
   const edges = (state.data.edges || []).filter(e => visibleIds.has(e.edge.source) && visibleIds.has(e.edge.target));
-  const { pos, groupBoxes } = computeSwimlaneLayout(nodes, edges);
-  state.layout = { pos, groupBoxes, visibleNodes: nodes, visibleEdges: edges };
-  renderSidebarList(nodes);
-  if (fit && groupBoxes.length > 0) fitView(groupBoxes);
+  const computed = computeSwimlaneLayout(nodes, edges);
+  state.layout = { ...computed, visibleNodes: nodes, visibleEdges: edges };
+
+  document.getElementById("empty-banner").classList.toggle("visible", nodes.length === 0);
+  if (fit && computed.groupBoxes.length > 0) fitView();
   scheduleDraw();
 }
 
-function fitView(groupBoxes) {
+function fitView() {
   const wrap = document.getElementById("canvas-wrap");
   const W = wrap.clientWidth || 800;
   const H = wrap.clientHeight || 600;
-  let maxX = 300, maxY = 200;
-  for (const gb of groupBoxes) {
-    maxX = Math.max(maxX, gb.x + gb.w);
-    maxY = Math.max(maxY, gb.y + gb.h);
-  }
-  const scale = Math.min(1.0, Math.max(0.35, Math.min((W - 60) / maxX, (H - 70) / maxY)));
+  const riskH = document.getElementById("risk-bar").offsetHeight || 0;
+  const topPad = riskH > 0 ? riskH + 28 : 24;
+  const { maxX, maxY } = state.layout.bounds;
+  const scale = Math.min(1.0, Math.max(0.32, Math.min((W - 80) / maxX, (H - topPad - 56) / maxY)));
   state.scale = scale;
   state.tx = Math.max(24, (W - maxX * scale) / 2);
-  state.ty = Math.max(24, (H - maxY * scale) / 2);
+  state.ty = Math.max(topPad, topPad + (H - topPad - 48 - maxY * scale) / 2);
+  updateZoomHUD();
+  scheduleDraw();
+}
+
+function updateZoomHUD() {
+  document.getElementById("zoom-pct-btn").textContent = `${Math.round(state.scale * 100)}%`;
+}
+
+function zoomAt(factor, clientX, clientY) {
+  const wrap = document.getElementById("canvas-wrap");
+  const rect = wrap.getBoundingClientRect();
+  const mx = clientX !== undefined ? clientX - rect.left : rect.width / 2;
+  const my = clientY !== undefined ? clientY - rect.top : rect.height / 2;
+  const nextScale = Math.min(2.4, Math.max(0.25, state.scale * factor));
+  const ratio = nextScale / state.scale;
+  state.tx = mx - (mx - state.tx) * ratio;
+  state.ty = my - (my - state.ty) * ratio;
+  state.scale = nextScale;
+  updateZoomHUD();
   scheduleDraw();
 }
 
@@ -524,8 +560,7 @@ function centerOnNode(nodeId) {
   const H = wrap.clientHeight || 600;
   const sx = p.x * state.scale + state.tx;
   const sy = p.y * state.scale + state.ty;
-  const margin = 40;
-  if (sx < margin || sy < margin || sx + p.w * state.scale > W - margin || sy + p.h * state.scale > H - margin) {
+  if (sx < 40 || sy < 40 || sx + p.w * state.scale > W - 40 || sy + p.h * state.scale > H - 40) {
     state.tx = W / 2 - (p.x + p.w / 2) * state.scale;
     state.ty = H / 2 - (p.y + p.h / 2) * state.scale;
   }
@@ -556,6 +591,81 @@ function drawArrowHead(ctx, x, y, angle, size, color) {
   ctx.closePath();
   ctx.fillStyle = color;
   ctx.fill();
+  ctx.restore();
+}
+
+function sourceLabel(src) {
+  if (src === "compose") return "Docker";
+  if (src === "kubernetes") return "Kubernetes";
+  if (src === "terraform") return "Terraform";
+  return src;
+}
+
+function sourceSVG(src, size = 14) {
+  if (src === "compose") {
+    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none">
+      <rect x="4" y="9" width="3.2" height="3.2" rx="0.5" fill="#2496ED"/>
+      <rect x="8.2" y="9" width="3.2" height="3.2" rx="0.5" fill="#2496ED"/>
+      <rect x="12.4" y="9" width="3.2" height="3.2" rx="0.5" fill="#2496ED"/>
+      <rect x="8.2" y="4.8" width="3.2" height="3.2" rx="0.5" fill="#2496ED"/>
+      <rect x="12.4" y="4.8" width="3.2" height="3.2" rx="0.5" fill="#2496ED"/>
+      <path d="M2 13.5h15.6c1.4 0 2.5-.5 3.4-1.4-.3 3.7-2.6 7.4-8.4 7.4-5.9 0-9.6-2.8-10.6-6z" fill="#2496ED"/>
+    </svg>`;
+  }
+  if (src === "kubernetes") {
+    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none">
+      <circle cx="12" cy="12" r="7.5" stroke="#326CE5" stroke-width="2"/>
+      <circle cx="12" cy="12" r="2.3" fill="#326CE5"/>
+      <path d="M12 2v3.5M12 18.5V22M3.3 7l3 1.7M17.7 15.3l3 1.7M3.3 17l3-1.7M17.7 8.7l3-1.7" stroke="#326CE5" stroke-width="1.9" stroke-linecap="round"/>
+    </svg>`;
+  }
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none">
+    <rect x="4" y="4" width="16" height="16" rx="4" stroke="#64748b" stroke-width="2"/>
+    <circle cx="12" cy="12" r="2.5" fill="#64748b"/>
+  </svg>`;
+}
+
+function drawSourceIcon(ctx, src, x, y, size) {
+  ctx.save();
+  ctx.translate(x, y);
+  const s = size / 24;
+  ctx.scale(s, s);
+  if (src === "compose") {
+    ctx.fillStyle = "#2496ED";
+    [[4, 9], [8.2, 9], [12.4, 9], [8.2, 4.8], [12.4, 4.8]].forEach(([bx, by]) => {
+      ctx.fillRect(bx, by, 3.2, 3.2);
+    });
+    ctx.beginPath();
+    ctx.moveTo(2, 13.5);
+    ctx.lineTo(17.6, 13.5);
+    ctx.quadraticCurveTo(19.6, 13.5, 21, 12.1);
+    ctx.bezierCurveTo(20.6, 16.5, 17.8, 19.5, 12.6, 19.5);
+    ctx.bezierCurveTo(6.7, 19.5, 3, 16.7, 2, 13.5);
+    ctx.closePath();
+    ctx.fill();
+  } else if (src === "kubernetes") {
+    ctx.strokeStyle = "#326CE5";
+    ctx.fillStyle = "#326CE5";
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.arc(12, 12, 7.5, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(12, 12, 2.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineCap = "round";
+    for (let i = 0; i < 7; i++) {
+      const a = (i * Math.PI * 2) / 7 - Math.PI / 2;
+      ctx.beginPath();
+      ctx.moveTo(12 + Math.cos(a) * 3.8, 12 + Math.sin(a) * 3.8);
+      ctx.lineTo(12 + Math.cos(a) * 10.5, 12 + Math.sin(a) * 10.5);
+      ctx.stroke();
+    }
+  } else {
+    ctx.strokeStyle = "#64748b";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(4, 4, 16, 16);
+  }
   ctx.restore();
 }
 
@@ -591,7 +701,7 @@ function drawCanvas() {
   ctx.translate(state.tx, state.ty);
   ctx.scale(state.scale, state.scale);
 
-  const { pos, groupBoxes, visibleNodes: nodes, visibleEdges: edges } = state.layout;
+  const { pos, groupBoxes, visibleNodes: nodes, visibleEdges: edges, edgeAnchors } = state.layout;
   const focusId = state.hoverId || state.selectedId;
   const connectedNodes = new Set();
   if (focusId) {
@@ -612,10 +722,10 @@ function drawCanvas() {
   const cGroupBorder = cssVar("--group-border");
 
   const statusColors = {
-    added: { main: cssVar("--added"), bg: cssVar("--added-bg"), border: cssVar("--added-border") },
-    modified: { main: cssVar("--modified"), bg: cssVar("--modified-bg"), border: cssVar("--modified-border") },
-    removed: { main: cssVar("--removed"), bg: cssVar("--removed-bg"), border: cssVar("--removed-border") },
-    unchanged: { main: cssVar("--unchanged"), bg: cssVar("--unchanged-bg"), border: cssVar("--unchanged-border") },
+    added: cssVar("--added"),
+    modified: cssVar("--modified"),
+    removed: cssVar("--removed"),
+    unchanged: cssVar("--unchanged"),
   };
 
   // 1. Swimlanes
@@ -623,31 +733,33 @@ function drawCanvas() {
     roundRect(ctx, gb.x, gb.y, gb.w, gb.h, 12);
     ctx.fillStyle = cGroupBg;
     ctx.fill();
-    ctx.lineWidth = 1.2;
+    ctx.lineWidth = 1;
     ctx.strokeStyle = cGroupBorder;
     ctx.stroke();
 
-    ctx.font = "700 11.5px Inter, system-ui, sans-serif";
+    drawSourceIcon(ctx, gb.source, gb.x + 14, gb.y + 14, 15);
+    ctx.font = "600 11px Inter, system-ui, sans-serif";
     ctx.fillStyle = cMuted;
     ctx.textBaseline = "middle";
     ctx.textAlign = "left";
-    ctx.fillText(`${gb.title.toUpperCase()} (${gb.count})`, gb.x + 18, gb.y + 22);
+    ctx.fillText(gb.title.toUpperCase(), gb.x + 34, gb.y + 22);
   }
 
-  // 2. Edges
+  // 2. Edges (labels appear only on hover or selection so canvas stays calm)
   const pendingLabels = [];
   for (const ed of edges) {
     const sp = pos.get(ed.edge.source);
     const tp = pos.get(ed.edge.target);
     if (!sp || !tp) continue;
 
+    const anc = edgeAnchors.get(ed.id) || { sy: 0.5, ty: 0.5 };
     const isFocused = focusId && (ed.edge.source === focusId || ed.edge.target === focusId);
     const dimmed = focusId && !isFocused;
 
     let x1, y1, cx1, cy1, cx2, cy2, x2, y2, angle;
     if (sp.x + sp.w <= tp.x) {
-      x1 = sp.x + sp.w; y1 = sp.y + sp.h / 2;
-      x2 = tp.x; y2 = tp.y + tp.h / 2;
+      x1 = sp.x + sp.w; y1 = sp.y + sp.h * anc.sy;
+      x2 = tp.x; y2 = tp.y + tp.h * anc.ty;
       const dx = Math.max(36, (x2 - x1) * 0.45);
       cx1 = x1 + dx; cy1 = y1;
       cx2 = x2 - dx; cy2 = y2;
@@ -655,106 +767,111 @@ function drawCanvas() {
     } else {
       x1 = sp.x + sp.w / 2; y1 = sp.y + sp.h;
       x2 = tp.x + tp.w / 2; y2 = tp.y + tp.h;
-      const arc = Math.max(y1, y2) + 28;
+      const arc = Math.max(y1, y2) + 26;
       cx1 = x1; cy1 = arc;
       cx2 = x2; cy2 = arc;
       angle = Math.atan2(y2 - cy2, x2 - cx2);
     }
 
-    let stroke = ed.status === "added" ? statusColors.added.main : (ed.status === "removed" ? statusColors.removed.main : cBorderStrong);
+    let stroke = ed.status === "added" ? statusColors.added : (ed.status === "removed" ? statusColors.removed : cBorderStrong);
     if (isFocused && ed.status === "unchanged") stroke = cAccent;
 
     ctx.save();
-    ctx.globalAlpha = dimmed ? 0.16 : 1;
+    ctx.globalAlpha = dimmed ? 0.14 : 1;
     ctx.beginPath();
     ctx.moveTo(x1, y1);
     ctx.bezierCurveTo(cx1, cy1, cx2, cy2, x2, y2);
     ctx.strokeStyle = stroke;
-    ctx.lineWidth = isFocused || ed.status !== "unchanged" ? 2.2 : 1.4;
+    ctx.lineWidth = isFocused || ed.status !== "unchanged" ? 2 : 1.3;
     if (ed.status === "removed") ctx.setLineDash([5, 4]);
     ctx.stroke();
     ctx.setLineDash([]);
-    drawArrowHead(ctx, x2, y2, angle, 7.5, stroke);
+    drawArrowHead(ctx, x2, y2, angle, 6.5, stroke);
     ctx.restore();
 
-    const showLabel =
-      (state.labelMode === "all" && !dimmed) ||
-      (state.labelMode === "changed" && (ed.status !== "unchanged" || isFocused)) ||
-      (state.labelMode === "none" && isFocused);
-    if (showLabel) {
+    if (isFocused) {
       const mx = 0.125 * x1 + 0.375 * cx1 + 0.375 * cx2 + 0.125 * x2;
       const my = 0.125 * y1 + 0.375 * cy1 + 0.375 * cy2 + 0.125 * y2;
       const rawTxt = ed.edge.label && ed.edge.label !== ed.edge.kind ? `${ed.edge.kind}: ${ed.edge.label}` : ed.edge.kind;
-      pendingLabels.push({ x: mx, y: my, text: rawTxt, stroke, isFocused, status: ed.status });
+      pendingLabels.push({ x: mx, y: my, text: rawTxt, stroke, status: ed.status });
     }
   }
 
-  // Draw pill edge labels above lines
+  // 3. Clean Minimal Node Cards (kind + name + 1-line delta)
+  for (const nd of nodes) {
+    const p = pos.get(nd.id);
+    const an = activeNode(nd);
+    const statusColor = statusColors[nd.status];
+    const dimmed = focusId && !connectedNodes.has(nd.id);
+    const isSelected = state.selectedId === nd.id;
+    const isHovered = state.hoverId === nd.id;
+
+    ctx.save();
+    ctx.globalAlpha = dimmed ? 0.32 : 1;
+
+    roundRect(ctx, p.x, p.y, p.w, p.h, 9);
+    ctx.fillStyle = cSurface;
+    ctx.fill();
+
+    ctx.lineWidth = isSelected ? 2 : (isHovered ? 1.5 : 1);
+    ctx.strokeStyle = isSelected ? cAccent : (isHovered ? cBorderStrong : cBorder);
+    if (nd.status === "removed" && !isSelected) ctx.setLineDash([5, 4]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    if (nd.status !== "unchanged") {
+      ctx.save();
+      roundRect(ctx, p.x, p.y, p.w, p.h, 9);
+      ctx.clip();
+      ctx.fillStyle = statusColor;
+      ctx.fillRect(p.x, p.y, 4, p.h);
+      ctx.restore();
+    }
+
+    const delta = shortDelta(nd);
+
+    // Line 1: Kind (+ status if changed) + subtle source icon on top-right
+    ctx.font = "600 10px Inter, system-ui, sans-serif";
+    ctx.fillStyle = nd.status === "unchanged" ? cMuted : statusColor;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    const kindStr = an.kind.replace("_", " ").toUpperCase();
+    const topLabel = nd.status === "unchanged" ? kindStr : `${kindStr} · ${nd.status.toUpperCase()}`;
+    ctx.fillText(truncateText(ctx, topLabel, p.w - 36), p.x + 14, delta ? p.y + 17 : p.y + 22);
+    drawSourceIcon(ctx, an.source, p.x + p.w - 22, delta ? p.y + 11 : p.y + 15, 12);
+
+    // Line 2: Component Name
+    ctx.font = "600 13.5px Inter, system-ui, sans-serif";
+    ctx.fillStyle = cText;
+    ctx.fillText(truncateText(ctx, an.name, p.w - 26), p.x + 14, delta ? p.y + 36 : p.y + 42);
+
+    // Line 3: Concise delta (only if present)
+    if (delta) {
+      ctx.font = "500 11px Inter, system-ui, sans-serif";
+      ctx.fillStyle = cMuted;
+      ctx.fillText(truncateText(ctx, delta, p.w - 26), p.x + 14, p.y + 53);
+    }
+
+    ctx.restore();
+  }
+
+  // Edge labels for focused node only
   ctx.font = "600 10px Inter, system-ui, sans-serif";
   for (const lbl of pendingLabels) {
-    const shortTxt = truncateText(ctx, lbl.text, 155);
+    const shortTxt = truncateText(ctx, lbl.text, 150);
     const pillW = ctx.measureText(shortTxt).width + 12;
     const pillH = 16;
     roundRect(ctx, lbl.x - pillW / 2, lbl.y - pillH / 2, pillW, pillH, 4);
     ctx.fillStyle = cSurface;
     ctx.fill();
     ctx.lineWidth = 0.9;
-    ctx.strokeStyle = lbl.isFocused ? cAccent : cBorder;
+    ctx.strokeStyle = cBorder;
     ctx.stroke();
 
-    ctx.fillStyle = lbl.status === "unchanged" ? (lbl.isFocused ? cAccent : cMuted) : lbl.stroke;
+    ctx.fillStyle = lbl.status === "unchanged" ? cAccent : lbl.stroke;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(shortTxt, lbl.x, lbl.y + 0.5);
-  }
-
-  // 3. Node Cards
-  for (const nd of nodes) {
-    const p = pos.get(nd.id);
-    const an = activeNode(nd);
-    const col = statusColors[nd.status];
-    const dimmed = focusId && !connectedNodes.has(nd.id);
-    const isSelected = state.selectedId === nd.id;
-    const isHovered = state.hoverId === nd.id;
-
-    ctx.save();
-    ctx.globalAlpha = dimmed ? 0.35 : 1;
-
-    roundRect(ctx, p.x, p.y, p.w, p.h, 10);
-    ctx.fillStyle = col.bg;
-    ctx.fill();
-    ctx.lineWidth = isSelected ? 2.5 : (isHovered ? 2.1 : 1.5);
-    ctx.strokeStyle = isSelected ? cAccent : col.border;
-    if (nd.status === "removed") ctx.setLineDash([6, 4]);
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    // Top-left kind label
-    ctx.font = "700 10px Inter, system-ui, sans-serif";
-    ctx.fillStyle = cMuted;
-    ctx.textAlign = "left";
-    ctx.textBaseline = "middle";
-    ctx.fillText(an.kind.replace("_", " ").toUpperCase(), p.x + 12, p.y + 18);
-
-    // Top-right status badge
-    if (nd.status !== "unchanged") {
-      ctx.textAlign = "right";
-      ctx.fillStyle = col.main;
-      ctx.fillText(nd.status.toUpperCase(), p.x + p.w - 12, p.y + 18);
-    }
-
-    // Component Name
-    ctx.textAlign = "left";
-    ctx.font = "700 13.5px Inter, system-ui, sans-serif";
-    ctx.fillStyle = cText;
-    ctx.fillText(truncateText(ctx, an.name, p.w - 24), p.x + 12, p.y + 39);
-
-    // Short Delta Subtitle
-    ctx.font = "500 11px Inter, system-ui, sans-serif";
-    ctx.fillStyle = nd.status === "modified" ? statusColors.modified.main : cMuted;
-    ctx.fillText(truncateText(ctx, shortDelta(nd), p.w - 24), p.x + 12, p.y + 58);
-
-    ctx.restore();
   }
 
   ctx.restore();
@@ -774,7 +891,7 @@ function hitTestNode(clientX, clientY) {
   return null;
 }
 
-function initHeaderAndSidebar() {
+function initHeaderAndRisks() {
   if (!state.data) return;
   document.getElementById("ref-badge").textContent = `${state.data.base_label} → ${state.data.head_label}`;
   const s = state.data.summary;
@@ -785,60 +902,35 @@ function initHeaderAndSidebar() {
   document.getElementById("cnt-modified").textContent = s.nodes_modified;
   document.getElementById("cnt-removed").textContent = s.nodes_removed;
 
-  const risks = state.data.risks || [];
-  document.getElementById("risk-count").textContent = risks.length;
-  const riskList = document.getElementById("risk-list");
-  if (risks.length === 0) {
-    riskList.innerHTML = `<div style="font-size:12px;color:var(--muted)">No blast-radius risks detected.</div>`;
-  } else {
-    riskList.innerHTML = "";
-    risks.forEach(r => {
-      const div = document.createElement("div");
-      div.className = `risk-card ${r.severity}`;
-      div.innerHTML = `<span class="risk-badge">${escapeHtml(r.severity.toUpperCase())} · ${escapeHtml(r.code)}</span>${escapeHtml(r.message)}`;
-      if (r.node_id && state.nodeMap.has(r.node_id)) {
-        div.onclick = () => selectNode(r.node_id, true);
-      }
-      riskList.appendChild(div);
-    });
-  }
-}
+  const sources = [...new Set(nodes.map(n => activeNode(n).source))].sort();
+  const srcWrap = document.getElementById("source-badges");
+  srcWrap.innerHTML = "";
+  sources.forEach(src => {
+    const btn = document.createElement("button");
+    btn.className = `src-chip ${state.sourceFilter === src ? "active" : ""}`;
+    btn.title = `Filter ${sourceLabel(src)} resources`;
+    btn.innerHTML = `${sourceSVG(src, 14)}<span>${escapeHtml(sourceLabel(src))}</span>`;
+    btn.onclick = () => {
+      state.sourceFilter = state.sourceFilter === src ? "" : src;
+      srcWrap.querySelectorAll(".src-chip").forEach((el, idx) => {
+        el.classList.toggle("active", state.sourceFilter === sources[idx]);
+      });
+      rebuildLayout(true);
+    };
+    srcWrap.appendChild(btn);
+  });
 
-function renderSidebarList(nodes) {
-  const container = document.getElementById("node-list");
-  container.innerHTML = "";
-  const grouped = new Map();
-  for (const nd of nodes) {
-    const gk = groupKey(nd);
-    if (!grouped.has(gk)) grouped.set(gk, []);
-    grouped.get(gk).push(nd);
-  }
-  const order = { added: 0, modified: 1, removed: 2, unchanged: 3 };
-  for (const gk of [...grouped.keys()].sort()) {
-    const hdr = document.createElement("div");
-    hdr.className = "list-group-label";
-    hdr.textContent = gk;
-    container.appendChild(hdr);
-
-    const items = grouped.get(gk).sort((a, b) => {
-      if (order[a.status] !== order[b.status]) return order[a.status] - order[b.status];
-      return activeNode(a).name.localeCompare(activeNode(b).name);
-    });
-    for (const nd of items) {
-      const an = activeNode(nd);
-      const row = document.createElement("div");
-      row.className = `list-item ${state.selectedId === nd.id ? "selected" : ""}`;
-      row.innerHTML = `
-        <div class="list-item-left">
-          <span class="list-item-name">${escapeHtml(an.name)}</span>
-          <span class="list-item-kind">${escapeHtml(an.kind)}</span>
-        </div>
-        <span class="status-tag ${nd.status}">${nd.status === "unchanged" ? "=" : nd.status.toUpperCase()}</span>
-      `;
-      row.onclick = () => selectNode(nd.id, true);
-      container.appendChild(row);
+  const riskBar = document.getElementById("risk-bar");
+  riskBar.innerHTML = "";
+  (state.data.risks || []).slice(0, 3).forEach(r => {
+    const div = document.createElement("div");
+    div.className = `risk-chip ${r.severity}`;
+    div.innerHTML = `<strong>${escapeHtml(r.severity.toUpperCase())} · ${escapeHtml(r.code)}</strong>${escapeHtml(r.message)}`;
+    if (r.node_id && state.nodeMap.has(r.node_id)) {
+      div.onclick = () => selectNode(r.node_id, true);
     }
-  }
+    riskBar.appendChild(div);
+  });
 }
 
 function formatDiff(rawDiff) {
@@ -864,11 +956,10 @@ async function selectNode(nodeId, panToNode = false) {
   insp.classList.remove("hidden");
   document.getElementById("insp-title").textContent = an.name;
   document.getElementById("insp-sub").innerHTML = `
-    <span class="status-tag ${nd.status}">${nd.status.toUpperCase()}</span>
-    <span>${escapeHtml(an.source)} · ${escapeHtml(an.kind)}${an.namespace ? " · " + escapeHtml(an.namespace) : ""}</span>
+    <span class="status-pill ${nd.status}">${nd.status.toUpperCase()}</span>
+    <span style="display:inline-flex;align-items:center;gap:4px">${sourceSVG(an.source, 13)} ${escapeHtml(an.kind)}${an.namespace ? " · " + escapeHtml(an.namespace) : ""}${an.file_path ? " · " + escapeHtml(an.file_path) : ""}</span>
   `;
 
-  // In live serve mode, lazy-fetch yaml_diff if not yet loaded
   if (APP_MODE === "serve" && nd.status !== "unchanged" && !nd.yaml_diff) {
     const baseRef = document.getElementById("base-select").value;
     const headRef = document.getElementById("head-select").value;
@@ -883,33 +974,48 @@ async function selectNode(nodeId, panToNode = false) {
 
   const body = document.getElementById("insp-body");
   const changesHtml = (nd.changes && nd.changes.length)
-    ? `<div class="section"><h4>Property Deltas</h4>${nd.changes.map(c => `<div class="delta-row">${escapeHtml(c)}</div>`).join("")}</div>`
+    ? `<div class="section"><div class="section-head"><h4>Changes</h4></div>${nd.changes.map(c => `<div class="delta-row">${escapeHtml(c)}</div>`).join("")}</div>`
     : "";
-
-  const metaEntries = Object.entries(an.metadata || {})
-    .filter(([_, v]) => v !== "" && v !== null && !(Array.isArray(v) && v.length === 0) && typeof v !== "object")
-    .map(([k, v]) => `<span class="kv-chip"><strong>${escapeHtml(k)}:</strong> ${escapeHtml(v)}</span>`)
-    .join("");
-  const metaHtml = metaEntries ? `<div class="section"><h4>Metadata</h4><div class="kv-grid">${metaEntries}</div></div>` : "";
 
   const relEdges = (state.data.edges || []).filter(e => e.edge.source === nodeId || e.edge.target === nodeId);
   const relHtml = relEdges.length
-    ? `<div class="section"><h4>Connections &amp; Blast Radius (${relEdges.length})</h4>${relEdges.map(e => {
+    ? `<div class="section"><div class="section-head"><h4>Connections (${relEdges.length})</h4></div>${relEdges.map(e => {
         const isOut = e.edge.source === nodeId;
         const otherId = isOut ? e.edge.target : e.edge.source;
         const other = state.nodeMap.get(otherId);
         const otherName = other ? activeNode(other).name : otherId;
         const dir = isOut ? "→" : "←";
-        return `<div class="rel-item" onclick="selectNode('${otherId.replace(/'/g, "\\'")}', true)">
+        return `<div class="rel-item" data-node-id="${escapeHtml(otherId)}">
           <span><strong>${dir} ${escapeHtml(otherName)}</strong></span>
-          <span class="status-tag ${e.status}">${escapeHtml(e.edge.kind)}</span>
+          <span class="status-pill ${e.status}">${escapeHtml(e.edge.kind)}</span>
         </div>`;
       }).join("")}</div>`
     : "";
 
-  const diffHtml = `<div class="section"><h4>Normalized YAML Diff</h4><pre class="diff-box">${formatDiff(nd.yaml_diff)}</pre></div>`;
-  body.innerHTML = changesHtml + metaHtml + relHtml + diffHtml;
-  renderSidebarList(state.layout.visibleNodes);
+  const copyBtn = nd.yaml_diff ? `<button class="btn" id="copy-diff-btn" style="height:24px;font-size:11px">Copy</button>` : "";
+  const diffHtml = `<div class="section"><div class="section-head"><h4>YAML Diff</h4>${copyBtn}</div><pre class="diff-box">${formatDiff(nd.yaml_diff)}</pre></div>`;
+
+  body.innerHTML = changesHtml + relHtml + diffHtml;
+  body.querySelectorAll(".rel-item").forEach(el => {
+    el.onclick = () => selectNode(el.dataset.nodeId, true);
+  });
+  const copyEl = document.getElementById("copy-diff-btn");
+  if (copyEl) {
+    copyEl.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(nd.yaml_diff);
+        copyEl.textContent = "Copied";
+        setTimeout(() => { copyEl.textContent = "Copy"; }, 1200);
+      } catch (_) {}
+    };
+  }
+
+  scheduleDraw();
+}
+
+function closeInspector() {
+  state.selectedId = null;
+  document.getElementById("inspector").classList.add("hidden");
   scheduleDraw();
 }
 
@@ -920,15 +1026,15 @@ function applyNewData(payload, fit) {
     state.selectedId = null;
     document.getElementById("inspector").classList.add("hidden");
   }
-  initHeaderAndSidebar();
+  initHeaderAndRisks();
   rebuildLayout(fit);
 }
 
-// Pan, Zoom (cursor-centered), Hover & Click Hit-Testing
 const wrap = document.getElementById("canvas-wrap");
 let dragging = false, sx = 0, sy = 0, downX = 0, downY = 0;
 
 wrap.addEventListener("mousedown", e => {
+  if (e.target.id !== "topo-canvas") return;
   dragging = true;
   downX = e.clientX; downY = e.clientY;
   sx = e.clientX - state.tx; sy = e.clientY - state.ty;
@@ -959,36 +1065,21 @@ window.addEventListener("mouseup", e => {
   const dist = Math.hypot(e.clientX - downX, e.clientY - downY);
   if (dist < 4 && e.target.id === "topo-canvas") {
     const hit = hitTestNode(e.clientX, e.clientY);
-    if (hit) {
-      selectNode(hit, false);
-    } else if (state.selectedId) {
-      state.selectedId = null;
-      document.getElementById("inspector").classList.add("hidden");
-      renderSidebarList(state.layout.visibleNodes);
-      scheduleDraw();
-    }
+    if (hit) selectNode(hit, false);
+    else if (state.selectedId) closeInspector();
   }
 });
 
 wrap.addEventListener("wheel", e => {
   e.preventDefault();
-  const rect = wrap.getBoundingClientRect();
-  const mx = e.clientX - rect.left;
-  const my = e.clientY - rect.top;
-  const factor = e.deltaY < 0 ? 1.1 : 0.9;
-  const nextScale = Math.min(2.4, Math.max(0.25, state.scale * factor));
-  const ratio = nextScale / state.scale;
-  state.tx = mx - (mx - state.tx) * ratio;
-  state.ty = my - (my - state.ty) * ratio;
-  state.scale = nextScale;
-  scheduleDraw();
+  zoomAt(e.deltaY < 0 ? 1.1 : 0.9, e.clientX, e.clientY);
 }, { passive: false });
 
 new ResizeObserver(() => scheduleDraw()).observe(wrap);
 
-document.querySelectorAll("#filter-bar .btn").forEach(btn => {
+document.querySelectorAll("#filter-bar .seg-btn").forEach(btn => {
   btn.onclick = () => {
-    document.querySelectorAll("#filter-bar .btn").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll("#filter-bar .seg-btn").forEach(b => b.classList.remove("active"));
     btn.classList.add("active");
     state.filter = btn.dataset.filter;
     rebuildLayout(true);
@@ -1000,28 +1091,37 @@ document.getElementById("search-box").addEventListener("input", e => {
   rebuildLayout(true);
 });
 
-document.getElementById("labels-btn").onclick = (e) => {
-  const modes = ["changed", "all", "none"];
-  const next = modes[(modes.indexOf(state.labelMode) + 1) % modes.length];
-  state.labelMode = next;
-  e.target.textContent = `Labels: ${next.charAt(0).toUpperCase() + next.slice(1)}`;
-  scheduleDraw();
-};
-
 document.getElementById("theme-btn").onclick = (e) => {
   state.theme = state.theme === "light" ? "dark" : "light";
   document.documentElement.setAttribute("data-theme", state.theme);
-  e.target.textContent = state.theme === "light" ? "Dark" : "Light";
+  e.target.textContent = state.theme === "light" ? "☾" : "☀";
   scheduleDraw();
 };
 
-document.getElementById("fit-btn").onclick = () => rebuildLayout(true);
-document.getElementById("insp-close").onclick = () => {
-  state.selectedId = null;
-  document.getElementById("inspector").classList.add("hidden");
-  renderSidebarList(state.layout.visibleNodes);
-  scheduleDraw();
-};
+document.getElementById("zoom-in-btn").onclick = () => zoomAt(1.18);
+document.getElementById("zoom-out-btn").onclick = () => zoomAt(0.85);
+document.getElementById("zoom-pct-btn").onclick = () => { state.scale = 1; updateZoomHUD(); scheduleDraw(); };
+document.getElementById("fit-btn").onclick = () => fitView();
+document.getElementById("insp-close").onclick = () => closeInspector();
+
+window.addEventListener("keydown", e => {
+  const tag = document.activeElement?.tagName;
+  if (e.key === "Escape") {
+    if (tag === "INPUT") document.activeElement.blur();
+    else if (state.selectedId) closeInspector();
+    return;
+  }
+  if ((e.key === "/" || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k")) && tag !== "INPUT") {
+    e.preventDefault();
+    document.getElementById("search-box").focus();
+    return;
+  }
+  if (tag === "INPUT" || tag === "SELECT") return;
+  if (e.key === "f" || e.key === "F") fitView();
+  else if (e.key === "0") { state.scale = 1; updateZoomHUD(); scheduleDraw(); }
+  else if (e.key === "=" || e.key === "+") zoomAt(1.15);
+  else if (e.key === "-") zoomAt(0.87);
+});
 
 async function fetchServeDiff(fit) {
   const baseRef = document.getElementById("base-select").value;
@@ -1039,8 +1139,7 @@ async function fetchServeDiff(fit) {
 
 async function init() {
   if (APP_MODE === "serve") {
-    const sc = document.getElementById("serve-controls");
-    sc.classList.add("visible");
+    document.getElementById("serve-controls").classList.add("visible");
     const refsResp = await fetch("/api/refs");
     const refsInfo = await refsResp.json();
     const baseSel = document.getElementById("base-select");

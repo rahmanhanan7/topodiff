@@ -105,3 +105,53 @@ func TestServeGitModeLazyNodeDiff(t *testing.T) {
 		t.Fatalf("expected 404 for unknown node, got %d", rec.Code)
 	}
 }
+
+func TestServeDefaultBaseFallbackAndDirModeCache(t *testing.T) {
+	// Git mode with empty DefaultBase and empty ?base= query param
+	repo := t.TempDir()
+	runGit := func(args ...string) {
+		cmd := exec.Command("git", append([]string{"-C", repo}, args...)...)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v failed: %v\n%s", args, err, string(out))
+		}
+	}
+	runGit("init", "-b", "main")
+	runGit("config", "user.email", "test@example.com")
+	runGit("config", "user.name", "Test User")
+	composePath := filepath.Join(repo, "docker-compose.yml")
+	_ = os.WriteFile(composePath, []byte("services:\n  api:\n    image: app:1.0\n"), 0o644)
+	runGit("add", ".")
+	runGit("commit", "-m", "v1")
+	_ = os.WriteFile(composePath, []byte("services:\n  api:\n    image: app:2.0\n"), 0o644)
+
+	gitSrv := New(Config{Mode: "git", RepoRoot: repo})
+	rec := httptest.NewRecorder()
+	gitSrv.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/diff", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200 on empty-query /api/diff fallback, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	// Dir mode refreshes on /api/diff and caches snapshot for /api/node
+	tmp := t.TempDir()
+	baseDir := filepath.Join(tmp, "base")
+	headDir := filepath.Join(tmp, "head")
+	_ = os.MkdirAll(baseDir, 0o755)
+	_ = os.MkdirAll(headDir, 0o755)
+	_ = os.WriteFile(filepath.Join(baseDir, "compose.yml"), []byte("services:\n  web:\n    image: nginx:1.25\n"), 0o644)
+	_ = os.WriteFile(filepath.Join(headDir, "compose.yml"), []byte("services:\n  web:\n    image: nginx:1.27\n"), 0o644)
+
+	dirSrv := New(Config{Mode: "dir", BasePath: baseDir, HeadPath: headDir})
+	dh := dirSrv.Handler()
+
+	rec = httptest.NewRecorder()
+	dh.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/diff", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("dir /api/diff failed: %d", rec.Code)
+	}
+
+	rec = httptest.NewRecorder()
+	dh.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/node?id=compose:service:web", nil))
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "nginx:1.27") {
+		t.Fatalf("dir /api/node failed: %d %s", rec.Code, rec.Body.String())
+	}
+}
