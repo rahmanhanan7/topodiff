@@ -1,0 +1,1082 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>topodiff — __TITLE__</title>
+<style>
+  :root {
+    --bg: #f8fafc;
+    --canvas-dot: #cbd5e1;
+    --surface: #ffffff;
+    --surface-2: #f1f5f9;
+    --border: #e2e8f0;
+    --border-strong: #cbd5e1;
+    --text: #0f172a;
+    --muted: #64748b;
+    --accent: #2563eb;
+    --accent-soft: #eff6ff;
+
+    --added: #16a34a;
+    --added-bg: #f0fdf4;
+    --added-border: #86efac;
+
+    --modified: #d97706;
+    --modified-bg: #fffbeb;
+    --modified-border: #fcd34d;
+
+    --removed: #dc2626;
+    --removed-bg: #fef2f2;
+    --removed-border: #fca5a5;
+
+    --unchanged: #64748b;
+    --unchanged-bg: #ffffff;
+    --unchanged-border: #cbd5e1;
+
+    --group-bg: rgba(241, 245, 249, 0.78);
+    --group-border: #cbd5e1;
+    --shadow: 0 1px 3px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04);
+    --code-bg: #0f172a;
+  }
+
+  [data-theme="dark"] {
+    --bg: #0b1120;
+    --canvas-dot: #1e293b;
+    --surface: #111827;
+    --surface-2: #1e293b;
+    --border: #273244;
+    --border-strong: #374151;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --accent-soft: rgba(56, 189, 248, 0.14);
+
+    --added: #22c55e;
+    --added-bg: #0d261a;
+    --added-border: #16a34a;
+
+    --modified: #f59e0b;
+    --modified-bg: #291f0a;
+    --modified-border: #d97706;
+
+    --removed: #ef4444;
+    --removed-bg: #2a1215;
+    --removed-border: #dc2626;
+
+    --unchanged: #64748b;
+    --unchanged-bg: #161f30;
+    --unchanged-border: #334155;
+
+    --group-bg: rgba(17, 24, 39, 0.68);
+    --group-border: #293548;
+    --shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+    --code-bg: #070b14;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; height: 100%; width: 100%;
+    background: var(--bg); color: var(--text);
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    overflow: hidden;
+  }
+
+  .app { display: flex; flex-direction: column; height: 100vh; }
+
+  header {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 9px 16px; background: var(--surface); border-bottom: 1px solid var(--border);
+    flex-wrap: wrap; z-index: 10;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15px; }
+  .brand-logo {
+    width: 24px; height: 24px; border-radius: 6px; display: grid; place-items: center;
+    background: var(--accent); color: #fff; font-size: 13px; font-weight: 800;
+  }
+  .ref-pill {
+    font-size: 12px; font-weight: 500; padding: 3px 10px; border-radius: 6px;
+    background: var(--surface-2); color: var(--muted); border: 1px solid var(--border);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  .serve-controls { display: none; align-items: center; gap: 6px; }
+  .serve-controls.visible { display: flex; }
+  select.ref-select {
+    background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+    border-radius: 6px; padding: 4px 8px; font-size: 12px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; max-width: 155px;
+  }
+
+  .filters { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .btn {
+    padding: 5px 10px; border-radius: 7px; border: 1px solid var(--border);
+    background: var(--surface); color: var(--text); cursor: pointer; font-size: 12px; font-weight: 500;
+    transition: all 0.12s ease; display: inline-flex; align-items: center; gap: 5px;
+  }
+  .btn:hover { background: var(--surface-2); border-color: var(--border-strong); }
+  .btn.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+
+  .controls { display: flex; gap: 7px; align-items: center; flex-wrap: wrap; }
+  input.search {
+    background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+    border-radius: 7px; padding: 6px 10px; font-size: 12px; width: 175px;
+  }
+  input.search:focus { outline: none; border-color: var(--accent); background: var(--surface); }
+
+  .workspace { display: flex; flex: 1; min-height: 0; }
+
+  aside.sidebar {
+    width: 275px; min-width: 235px; background: var(--surface); border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; min-height: 0;
+  }
+  .side-section { padding: 12px 14px; border-bottom: 1px solid var(--border); }
+  .side-title {
+    font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;
+    color: var(--muted); margin-bottom: 8px; display: flex; justify-content: space-between;
+  }
+  .risk-card {
+    padding: 8px 10px; border-radius: 8px; font-size: 12px; line-height: 1.4;
+    border: 1px solid var(--border); background: var(--surface-2); margin-bottom: 6px; cursor: pointer;
+  }
+  .risk-card:last-child { margin-bottom: 0; }
+  .risk-card.high { border-left: 3px solid var(--removed); background: var(--removed-bg); }
+  .risk-card.medium { border-left: 3px solid var(--modified); background: var(--modified-bg); }
+  .risk-badge { font-size: 10px; font-weight: 700; letter-spacing: 0.04em; display: block; margin-bottom: 2px; }
+
+  .node-list { flex: 1; overflow-y: auto; padding: 10px 12px; }
+  .list-group-label {
+    font-size: 11px; font-weight: 600; color: var(--muted); margin: 10px 4px 6px;
+    text-transform: uppercase; letter-spacing: 0.04em;
+  }
+  .list-group-label:first-child { margin-top: 2px; }
+  .list-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 7px 9px; border-radius: 7px; cursor: pointer; font-size: 12.5px; margin-bottom: 3px;
+    border: 1px solid transparent;
+  }
+  .list-item:hover { background: var(--surface-2); }
+  .list-item.selected { background: var(--accent-soft); border-color: var(--accent); }
+  .list-item-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .list-item-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .list-item-kind { font-size: 10.5px; color: var(--muted); flex-shrink: 0; }
+  .status-tag {
+    font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 4px; flex-shrink: 0;
+  }
+  .status-tag.added { color: var(--added); background: var(--added-bg); }
+  .status-tag.modified { color: var(--modified); background: var(--modified-bg); }
+  .status-tag.removed { color: var(--removed); background: var(--removed-bg); }
+  .status-tag.unchanged { color: var(--muted); background: var(--surface-2); }
+
+  .canvas-wrap {
+    flex: 1; position: relative; overflow: hidden; cursor: grab;
+    background-color: var(--bg);
+    background-image: radial-gradient(var(--canvas-dot) 1px, transparent 1px);
+    background-size: 20px 20px;
+  }
+  .canvas-wrap.grabbing { cursor: grabbing; }
+  .canvas-wrap.pointer { cursor: pointer; }
+  canvas#topo-canvas { width: 100%; height: 100%; display: block; }
+
+  .canvas-toolbar {
+    position: absolute; bottom: 14px; left: 14px; display: flex; gap: 10px; align-items: center;
+    padding: 7px 12px; border-radius: 9px; background: var(--surface); border: 1px solid var(--border);
+    box-shadow: var(--shadow); font-size: 11.5px; color: var(--muted); pointer-events: none;
+  }
+  .canvas-toolbar span { display: inline-flex; align-items: center; gap: 5px; }
+
+  aside.inspector {
+    width: 410px; max-width: 42vw; background: var(--surface); border-left: 1px solid var(--border);
+    display: flex; flex-direction: column; min-height: 0;
+  }
+  aside.inspector.hidden { display: none; }
+  .insp-head {
+    padding: 14px 16px; border-bottom: 1px solid var(--border);
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
+  }
+  .insp-title { font-size: 15px; font-weight: 700; word-break: break-word; }
+  .insp-sub { font-size: 12px; color: var(--muted); margin-top: 4px; display: flex; gap: 6px; align-items: center; }
+  .insp-body { padding: 14px 16px; overflow-y: auto; flex: 1; font-size: 12.5px; }
+  .section { margin-bottom: 18px; }
+  .section h4 {
+    margin: 0 0 8px 0; font-size: 11px; text-transform: uppercase;
+    letter-spacing: 0.06em; color: var(--muted);
+  }
+  .delta-row {
+    padding: 6px 9px; border-radius: 6px; background: var(--surface-2); border: 1px solid var(--border);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; margin-bottom: 5px;
+    word-break: break-word;
+  }
+  .kv-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+  .kv-chip {
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px;
+    padding: 4px 8px; font-size: 11.5px;
+  }
+  .rel-item {
+    padding: 7px 10px; border-radius: 7px; background: var(--surface-2); border: 1px solid var(--border);
+    margin-bottom: 5px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  }
+  .rel-item:hover { border-color: var(--accent); }
+  pre.diff-box {
+    margin: 0; padding: 10px 12px; background: var(--code-bg); color: #e2e8f0;
+    border-radius: 8px; overflow-x: auto; font-size: 11.5px; line-height: 1.5;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  .d-add { color: #4ade80; display: block; background: rgba(34, 197, 94, 0.14); }
+  .d-del { color: #f87171; display: block; background: rgba(239, 68, 68, 0.14); }
+  .d-hunk { color: #38bdf8; display: block; }
+  .d-ctx { color: #94a3b8; display: block; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <div class="brand-logo">T</div>
+      <span>topodiff</span>
+      <span class="ref-pill" id="ref-badge">loading...</span>
+      <div class="serve-controls" id="serve-controls">
+        <select class="ref-select" id="base-select" title="Base ref"></select>
+        <span style="color:var(--muted);font-size:12px">→</span>
+        <select class="ref-select" id="head-select" title="Head ref"></select>
+        <button class="btn" id="refresh-btn">Refresh</button>
+        <button class="btn" id="watch-btn" title="Auto-refresh every 2s">Live: Off</button>
+      </div>
+    </div>
+
+    <div class="filters" id="filter-bar">
+      <button class="btn active" data-filter="all">All (<span id="cnt-all">0</span>)</button>
+      <button class="btn" data-filter="changed">Changed (<span id="cnt-changed">0</span>)</button>
+      <button class="btn" data-filter="added"><i class="dot" style="background:var(--added)"></i>Added (<span id="cnt-added">0</span>)</button>
+      <button class="btn" data-filter="modified"><i class="dot" style="background:var(--modified)"></i>Modified (<span id="cnt-modified">0</span>)</button>
+      <button class="btn" data-filter="removed"><i class="dot" style="background:var(--removed)"></i>Removed (<span id="cnt-removed">0</span>)</button>
+    </div>
+
+    <div class="controls">
+      <input class="search" id="search-box" type="search" placeholder="Search component..." />
+      <button class="btn" id="labels-btn" title="Toggle connection labels">Labels: Changed</button>
+      <button class="btn" id="fit-btn">Fit View</button>
+      <button class="btn" id="theme-btn">Dark</button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <aside class="sidebar">
+      <div class="side-section">
+        <div class="side-title">
+          <span>Blast Radius &amp; Risks</span>
+          <span id="risk-count">0</span>
+        </div>
+        <div id="risk-list"></div>
+      </div>
+      <div class="node-list" id="node-list"></div>
+    </aside>
+
+    <div class="canvas-wrap" id="canvas-wrap">
+      <canvas id="topo-canvas"></canvas>
+      <div class="canvas-toolbar">
+        <span><i class="dot" style="background:var(--added)"></i>Added</span>
+        <span><i class="dot" style="background:var(--modified)"></i>Modified</span>
+        <span><i class="dot" style="background:var(--removed)"></i>Removed</span>
+        <span><i class="dot" style="background:var(--unchanged)"></i>Unchanged</span>
+        <span>· Drag to pan · Scroll to zoom · Click node to inspect</span>
+      </div>
+    </div>
+
+    <aside class="inspector hidden" id="inspector">
+      <div class="insp-head">
+        <div>
+          <div class="insp-title" id="insp-title"></div>
+          <div class="insp-sub" id="insp-sub"></div>
+        </div>
+        <button class="btn" id="insp-close">✕</button>
+      </div>
+      <div class="insp-body" id="insp-body"></div>
+    </aside>
+  </div>
+</div>
+
+<script>
+const APP_MODE = "__MODE__";
+const DIFF_GZIP_B64 = "__DIFF_GZIP__";
+
+const KIND_PRIORITY = {
+  ingress: 0,
+  k8s_service: 1,
+  autoscaler: 1,
+  service: 2,
+  deployment: 2,
+  statefulset: 2,
+  daemonset: 2,
+  job: 2,
+  cronjob: 2,
+  pod: 2,
+  config: 4,
+  secret: 4,
+  volume: 4,
+  network: 4,
+  external: 4,
+};
+
+const state = {
+  data: null,
+  nodeMap: new Map(),
+  filter: "all",
+  query: "",
+  selectedId: null,
+  hoverId: null,
+  labelMode: "changed",
+  theme: "light",
+  tx: 40,
+  ty: 40,
+  scale: 1,
+  layout: { pos: new Map(), groupBoxes: [], visibleNodes: [], visibleEdges: [] },
+  liveWatch: false,
+  watchTimer: null,
+  lastHash: "",
+  rafPending: false,
+};
+
+function activeNode(nd) { return nd.head || nd.base; }
+function groupKey(nd) {
+  const an = activeNode(nd);
+  return an.namespace ? `${an.source} · ${an.namespace}` : an.source;
+}
+function escapeHtml(s) {
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+function shortImage(img) {
+  const parts = String(img).split("/");
+  return parts[parts.length - 1];
+}
+function shortTag(img) {
+  const last = shortImage(img);
+  const idx = last.indexOf(":");
+  return idx !== -1 ? last.slice(idx + 1) : last;
+}
+function shortDelta(nd) {
+  const an = activeNode(nd);
+  if (nd.status === "added") {
+    if (an.metadata?.image) return shortImage(an.metadata.image);
+    if (an.metadata?.hosts?.length) return an.metadata.hosts[0];
+    return "New component";
+  }
+  if (nd.status === "removed") return "Removed";
+  if (nd.status === "modified" && nd.changes && nd.changes.length) {
+    const first = nd.changes[0];
+    if (first.startsWith("image: ") && first.includes(" -> ")) {
+      const [a, b] = first.slice(7).split(" -> ");
+      return `${shortImage(a)} → ${shortTag(b)}`;
+    }
+    return first.replace(" -> ", " → ");
+  }
+  if (an.metadata?.image) return shortImage(an.metadata.image);
+  if (an.metadata?.ports?.length) return an.metadata.ports.join(", ");
+  if (an.metadata?.storage) return an.metadata.storage;
+  return an.file_path || an.kind;
+}
+
+async function decodeGzipBase64JSON(b64) {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const ds = new DecompressionStream("gzip");
+  const stream = new Blob([bytes]).stream().pipeThrough(ds);
+  return await new Response(stream).json();
+}
+
+function cssVar(name) {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
+function computeSwimlaneLayout(nodes, edges) {
+  const groups = new Map();
+  for (const nd of nodes) {
+    const gk = groupKey(nd);
+    if (!groups.has(gk)) groups.set(gk, []);
+    groups.get(gk).push(nd);
+  }
+
+  const cardW = 228, cardH = 74, colGap = 86, rowGap = 22;
+  const padX = 28, padTop = 44, padBottom = 24, groupGapY = 32;
+  const pos = new Map();
+  const groupBoxes = [];
+  let cursorY = 0;
+
+  for (const gk of [...groups.keys()].sort((a, b) => a.localeCompare(b))) {
+    const gNodes = groups.get(gk);
+    const idSet = new Set(gNodes.map(n => n.id));
+    const adj = new Map(gNodes.map(n => [n.id, []]));
+    const indeg = new Map(gNodes.map(n => [n.id, 0]));
+
+    for (const ed of edges) {
+      if (idSet.has(ed.edge.source) && idSet.has(ed.edge.target) && ed.edge.source !== ed.edge.target) {
+        adj.get(ed.edge.source).push(ed.edge.target);
+        indeg.set(ed.edge.target, (indeg.get(ed.edge.target) || 0) + 1);
+      }
+    }
+
+    const rank = new Map(gNodes.map(n => [n.id, 0]));
+    const queue = [];
+    for (const n of gNodes) if (indeg.get(n.id) === 0) queue.push(n.id);
+    while (queue.length > 0) {
+      const u = queue.shift();
+      const ur = rank.get(u);
+      for (const v of adj.get(u)) {
+        if (rank.get(v) < ur + 1) rank.set(v, ur + 1);
+        indeg.set(v, indeg.get(v) - 1);
+        if (indeg.get(v) === 0) queue.push(v);
+      }
+    }
+
+    let maxRank = 0;
+    for (const r of rank.values()) maxRank = Math.max(maxRank, r);
+    for (const nd of gNodes) {
+      const an = activeNode(nd);
+      if ((KIND_PRIORITY[an.kind] ?? 2) >= 4 && adj.get(nd.id).length === 0 && maxRank > 0) {
+        rank.set(nd.id, maxRank);
+      }
+    }
+
+    const cols = new Map();
+    for (const nd of gNodes) {
+      const c = rank.get(nd.id);
+      if (!cols.has(c)) cols.set(c, []);
+      cols.get(c).push(nd);
+    }
+
+    const colKeys = [...cols.keys()].sort((a, b) => a - b);
+    let maxRows = 0;
+    colKeys.forEach((cKey, colIdx) => {
+      const list = cols.get(cKey).sort((a, b) => {
+        const pa = KIND_PRIORITY[activeNode(a).kind] ?? 2;
+        const pb = KIND_PRIORITY[activeNode(b).kind] ?? 2;
+        if (pa !== pb) return pa - pb;
+        return activeNode(a).name.localeCompare(activeNode(b).name);
+      });
+      maxRows = Math.max(maxRows, list.length);
+      list.forEach((nd, rowIdx) => {
+        pos.set(nd.id, {
+          x: padX + colIdx * (cardW + colGap),
+          y: cursorY + padTop + rowIdx * (cardH + rowGap),
+          w: cardW,
+          h: cardH,
+        });
+      });
+    });
+
+    const boxW = Math.max(300, padX * 2 + colKeys.length * cardW + Math.max(0, colKeys.length - 1) * colGap);
+    const boxH = padTop + maxRows * cardH + Math.max(0, maxRows - 1) * rowGap + padBottom;
+    groupBoxes.push({ title: gk, x: 0, y: cursorY, w: boxW, h: boxH, count: gNodes.length });
+    cursorY += boxH + groupGapY;
+  }
+
+  return { pos, groupBoxes };
+}
+
+function visibleNodes() {
+  if (!state.data) return [];
+  const q = state.query.trim().toLowerCase();
+  return (state.data.nodes || []).filter(nd => {
+    if (state.filter === "changed" && nd.status === "unchanged") return false;
+    if (["added", "modified", "removed"].includes(state.filter) && nd.status !== state.filter) return false;
+    if (q) {
+      const an = activeNode(nd);
+      const hay = `${an.name} ${an.kind} ${an.namespace || ""} ${an.source}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+}
+
+function rebuildLayout(fit = false) {
+  if (!state.data) return;
+  const nodes = visibleNodes();
+  const visibleIds = new Set(nodes.map(n => n.id));
+  const edges = (state.data.edges || []).filter(e => visibleIds.has(e.edge.source) && visibleIds.has(e.edge.target));
+  const { pos, groupBoxes } = computeSwimlaneLayout(nodes, edges);
+  state.layout = { pos, groupBoxes, visibleNodes: nodes, visibleEdges: edges };
+  renderSidebarList(nodes);
+  if (fit && groupBoxes.length > 0) fitView(groupBoxes);
+  scheduleDraw();
+}
+
+function fitView(groupBoxes) {
+  const wrap = document.getElementById("canvas-wrap");
+  const W = wrap.clientWidth || 800;
+  const H = wrap.clientHeight || 600;
+  let maxX = 300, maxY = 200;
+  for (const gb of groupBoxes) {
+    maxX = Math.max(maxX, gb.x + gb.w);
+    maxY = Math.max(maxY, gb.y + gb.h);
+  }
+  const scale = Math.min(1.0, Math.max(0.35, Math.min((W - 60) / maxX, (H - 70) / maxY)));
+  state.scale = scale;
+  state.tx = Math.max(24, (W - maxX * scale) / 2);
+  state.ty = Math.max(24, (H - maxY * scale) / 2);
+  scheduleDraw();
+}
+
+function centerOnNode(nodeId) {
+  const p = state.layout.pos.get(nodeId);
+  if (!p) return;
+  const wrap = document.getElementById("canvas-wrap");
+  const W = wrap.clientWidth || 800;
+  const H = wrap.clientHeight || 600;
+  const sx = p.x * state.scale + state.tx;
+  const sy = p.y * state.scale + state.ty;
+  const margin = 40;
+  if (sx < margin || sy < margin || sx + p.w * state.scale > W - margin || sy + p.h * state.scale > H - margin) {
+    state.tx = W / 2 - (p.x + p.w / 2) * state.scale;
+    state.ty = H / 2 - (p.y + p.h / 2) * state.scale;
+  }
+}
+
+function scheduleDraw() {
+  if (state.rafPending) return;
+  state.rafPending = true;
+  requestAnimationFrame(() => {
+    state.rafPending = false;
+    drawCanvas();
+  });
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, r);
+}
+
+function drawArrowHead(ctx, x, y, angle, size, color) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(-size, -size * 0.55);
+  ctx.lineTo(-size, size * 0.55);
+  ctx.closePath();
+  ctx.fillStyle = color;
+  ctx.fill();
+  ctx.restore();
+}
+
+function truncateText(ctx, text, maxWidth) {
+  if (ctx.measureText(text).width <= maxWidth) return text;
+  let lo = 0, hi = text.length;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (ctx.measureText(text.slice(0, mid) + "…").width <= maxWidth) lo = mid;
+    else hi = mid - 1;
+  }
+  return text.slice(0, lo) + "…";
+}
+
+function drawCanvas() {
+  const canvas = document.getElementById("topo-canvas");
+  const wrap = document.getElementById("canvas-wrap");
+  const W = wrap.clientWidth;
+  const H = wrap.clientHeight;
+  if (!W || !H) return;
+
+  const dpr = window.devicePixelRatio || 1;
+  if (canvas.width !== Math.floor(W * dpr) || canvas.height !== Math.floor(H * dpr)) {
+    canvas.width = Math.floor(W * dpr);
+    canvas.height = Math.floor(H * dpr);
+  }
+
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+
+  ctx.save();
+  ctx.translate(state.tx, state.ty);
+  ctx.scale(state.scale, state.scale);
+
+  const { pos, groupBoxes, visibleNodes: nodes, visibleEdges: edges } = state.layout;
+  const focusId = state.hoverId || state.selectedId;
+  const connectedNodes = new Set();
+  if (focusId) {
+    connectedNodes.add(focusId);
+    for (const ed of edges) {
+      if (ed.edge.source === focusId) connectedNodes.add(ed.edge.target);
+      if (ed.edge.target === focusId) connectedNodes.add(ed.edge.source);
+    }
+  }
+
+  const cSurface = cssVar("--surface");
+  const cText = cssVar("--text");
+  const cMuted = cssVar("--muted");
+  const cAccent = cssVar("--accent");
+  const cBorder = cssVar("--border");
+  const cBorderStrong = cssVar("--border-strong");
+  const cGroupBg = cssVar("--group-bg");
+  const cGroupBorder = cssVar("--group-border");
+
+  const statusColors = {
+    added: { main: cssVar("--added"), bg: cssVar("--added-bg"), border: cssVar("--added-border") },
+    modified: { main: cssVar("--modified"), bg: cssVar("--modified-bg"), border: cssVar("--modified-border") },
+    removed: { main: cssVar("--removed"), bg: cssVar("--removed-bg"), border: cssVar("--removed-border") },
+    unchanged: { main: cssVar("--unchanged"), bg: cssVar("--unchanged-bg"), border: cssVar("--unchanged-border") },
+  };
+
+  // 1. Swimlanes
+  for (const gb of groupBoxes) {
+    roundRect(ctx, gb.x, gb.y, gb.w, gb.h, 12);
+    ctx.fillStyle = cGroupBg;
+    ctx.fill();
+    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = cGroupBorder;
+    ctx.stroke();
+
+    ctx.font = "700 11.5px Inter, system-ui, sans-serif";
+    ctx.fillStyle = cMuted;
+    ctx.textBaseline = "middle";
+    ctx.textAlign = "left";
+    ctx.fillText(`${gb.title.toUpperCase()} (${gb.count})`, gb.x + 18, gb.y + 22);
+  }
+
+  // 2. Edges
+  const pendingLabels = [];
+  for (const ed of edges) {
+    const sp = pos.get(ed.edge.source);
+    const tp = pos.get(ed.edge.target);
+    if (!sp || !tp) continue;
+
+    const isFocused = focusId && (ed.edge.source === focusId || ed.edge.target === focusId);
+    const dimmed = focusId && !isFocused;
+
+    let x1, y1, cx1, cy1, cx2, cy2, x2, y2, angle;
+    if (sp.x + sp.w <= tp.x) {
+      x1 = sp.x + sp.w; y1 = sp.y + sp.h / 2;
+      x2 = tp.x; y2 = tp.y + tp.h / 2;
+      const dx = Math.max(36, (x2 - x1) * 0.45);
+      cx1 = x1 + dx; cy1 = y1;
+      cx2 = x2 - dx; cy2 = y2;
+      angle = Math.atan2(y2 - cy2, x2 - cx2);
+    } else {
+      x1 = sp.x + sp.w / 2; y1 = sp.y + sp.h;
+      x2 = tp.x + tp.w / 2; y2 = tp.y + tp.h;
+      const arc = Math.max(y1, y2) + 28;
+      cx1 = x1; cy1 = arc;
+      cx2 = x2; cy2 = arc;
+      angle = Math.atan2(y2 - cy2, x2 - cx2);
+    }
+
+    let stroke = ed.status === "added" ? statusColors.added.main : (ed.status === "removed" ? statusColors.removed.main : cBorderStrong);
+    if (isFocused && ed.status === "unchanged") stroke = cAccent;
+
+    ctx.save();
+    ctx.globalAlpha = dimmed ? 0.16 : 1;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.bezierCurveTo(cx1, cy1, cx2, cy2, x2, y2);
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = isFocused || ed.status !== "unchanged" ? 2.2 : 1.4;
+    if (ed.status === "removed") ctx.setLineDash([5, 4]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    drawArrowHead(ctx, x2, y2, angle, 7.5, stroke);
+    ctx.restore();
+
+    const showLabel =
+      (state.labelMode === "all" && !dimmed) ||
+      (state.labelMode === "changed" && (ed.status !== "unchanged" || isFocused)) ||
+      (state.labelMode === "none" && isFocused);
+    if (showLabel) {
+      const mx = 0.125 * x1 + 0.375 * cx1 + 0.375 * cx2 + 0.125 * x2;
+      const my = 0.125 * y1 + 0.375 * cy1 + 0.375 * cy2 + 0.125 * y2;
+      const rawTxt = ed.edge.label && ed.edge.label !== ed.edge.kind ? `${ed.edge.kind}: ${ed.edge.label}` : ed.edge.kind;
+      pendingLabels.push({ x: mx, y: my, text: rawTxt, stroke, isFocused, status: ed.status });
+    }
+  }
+
+  // Draw pill edge labels above lines
+  ctx.font = "600 10px Inter, system-ui, sans-serif";
+  for (const lbl of pendingLabels) {
+    const shortTxt = truncateText(ctx, lbl.text, 155);
+    const pillW = ctx.measureText(shortTxt).width + 12;
+    const pillH = 16;
+    roundRect(ctx, lbl.x - pillW / 2, lbl.y - pillH / 2, pillW, pillH, 4);
+    ctx.fillStyle = cSurface;
+    ctx.fill();
+    ctx.lineWidth = 0.9;
+    ctx.strokeStyle = lbl.isFocused ? cAccent : cBorder;
+    ctx.stroke();
+
+    ctx.fillStyle = lbl.status === "unchanged" ? (lbl.isFocused ? cAccent : cMuted) : lbl.stroke;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(shortTxt, lbl.x, lbl.y + 0.5);
+  }
+
+  // 3. Node Cards
+  for (const nd of nodes) {
+    const p = pos.get(nd.id);
+    const an = activeNode(nd);
+    const col = statusColors[nd.status];
+    const dimmed = focusId && !connectedNodes.has(nd.id);
+    const isSelected = state.selectedId === nd.id;
+    const isHovered = state.hoverId === nd.id;
+
+    ctx.save();
+    ctx.globalAlpha = dimmed ? 0.35 : 1;
+
+    roundRect(ctx, p.x, p.y, p.w, p.h, 10);
+    ctx.fillStyle = col.bg;
+    ctx.fill();
+    ctx.lineWidth = isSelected ? 2.5 : (isHovered ? 2.1 : 1.5);
+    ctx.strokeStyle = isSelected ? cAccent : col.border;
+    if (nd.status === "removed") ctx.setLineDash([6, 4]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Top-left kind label
+    ctx.font = "700 10px Inter, system-ui, sans-serif";
+    ctx.fillStyle = cMuted;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillText(an.kind.replace("_", " ").toUpperCase(), p.x + 12, p.y + 18);
+
+    // Top-right status badge
+    if (nd.status !== "unchanged") {
+      ctx.textAlign = "right";
+      ctx.fillStyle = col.main;
+      ctx.fillText(nd.status.toUpperCase(), p.x + p.w - 12, p.y + 18);
+    }
+
+    // Component Name
+    ctx.textAlign = "left";
+    ctx.font = "700 13.5px Inter, system-ui, sans-serif";
+    ctx.fillStyle = cText;
+    ctx.fillText(truncateText(ctx, an.name, p.w - 24), p.x + 12, p.y + 39);
+
+    // Short Delta Subtitle
+    ctx.font = "500 11px Inter, system-ui, sans-serif";
+    ctx.fillStyle = nd.status === "modified" ? statusColors.modified.main : cMuted;
+    ctx.fillText(truncateText(ctx, shortDelta(nd), p.w - 24), p.x + 12, p.y + 58);
+
+    ctx.restore();
+  }
+
+  ctx.restore();
+}
+
+function hitTestNode(clientX, clientY) {
+  const wrap = document.getElementById("canvas-wrap");
+  const rect = wrap.getBoundingClientRect();
+  const wx = (clientX - rect.left - state.tx) / state.scale;
+  const wy = (clientY - rect.top - state.ty) / state.scale;
+  for (const nd of state.layout.visibleNodes) {
+    const p = state.layout.pos.get(nd.id);
+    if (p && wx >= p.x && wx <= p.x + p.w && wy >= p.y && wy <= p.y + p.h) {
+      return nd.id;
+    }
+  }
+  return null;
+}
+
+function initHeaderAndSidebar() {
+  if (!state.data) return;
+  document.getElementById("ref-badge").textContent = `${state.data.base_label} → ${state.data.head_label}`;
+  const s = state.data.summary;
+  const nodes = state.data.nodes || [];
+  document.getElementById("cnt-all").textContent = nodes.length;
+  document.getElementById("cnt-changed").textContent = s.nodes_added + s.nodes_modified + s.nodes_removed;
+  document.getElementById("cnt-added").textContent = s.nodes_added;
+  document.getElementById("cnt-modified").textContent = s.nodes_modified;
+  document.getElementById("cnt-removed").textContent = s.nodes_removed;
+
+  const risks = state.data.risks || [];
+  document.getElementById("risk-count").textContent = risks.length;
+  const riskList = document.getElementById("risk-list");
+  if (risks.length === 0) {
+    riskList.innerHTML = `<div style="font-size:12px;color:var(--muted)">No blast-radius risks detected.</div>`;
+  } else {
+    riskList.innerHTML = "";
+    risks.forEach(r => {
+      const div = document.createElement("div");
+      div.className = `risk-card ${r.severity}`;
+      div.innerHTML = `<span class="risk-badge">${escapeHtml(r.severity.toUpperCase())} · ${escapeHtml(r.code)}</span>${escapeHtml(r.message)}`;
+      if (r.node_id && state.nodeMap.has(r.node_id)) {
+        div.onclick = () => selectNode(r.node_id, true);
+      }
+      riskList.appendChild(div);
+    });
+  }
+}
+
+function renderSidebarList(nodes) {
+  const container = document.getElementById("node-list");
+  container.innerHTML = "";
+  const grouped = new Map();
+  for (const nd of nodes) {
+    const gk = groupKey(nd);
+    if (!grouped.has(gk)) grouped.set(gk, []);
+    grouped.get(gk).push(nd);
+  }
+  const order = { added: 0, modified: 1, removed: 2, unchanged: 3 };
+  for (const gk of [...grouped.keys()].sort()) {
+    const hdr = document.createElement("div");
+    hdr.className = "list-group-label";
+    hdr.textContent = gk;
+    container.appendChild(hdr);
+
+    const items = grouped.get(gk).sort((a, b) => {
+      if (order[a.status] !== order[b.status]) return order[a.status] - order[b.status];
+      return activeNode(a).name.localeCompare(activeNode(b).name);
+    });
+    for (const nd of items) {
+      const an = activeNode(nd);
+      const row = document.createElement("div");
+      row.className = `list-item ${state.selectedId === nd.id ? "selected" : ""}`;
+      row.innerHTML = `
+        <div class="list-item-left">
+          <span class="list-item-name">${escapeHtml(an.name)}</span>
+          <span class="list-item-kind">${escapeHtml(an.kind)}</span>
+        </div>
+        <span class="status-tag ${nd.status}">${nd.status === "unchanged" ? "=" : nd.status.toUpperCase()}</span>
+      `;
+      row.onclick = () => selectNode(nd.id, true);
+      container.appendChild(row);
+    }
+  }
+}
+
+function formatDiff(rawDiff) {
+  if (!rawDiff) return '<span class="d-ctx">No YAML changes for this component.</span>';
+  return rawDiff.split("\n").map(line => {
+    const esc = escapeHtml(line);
+    if (line.startsWith("+++") || line.startsWith("---")) return `<span class="d-hunk">${esc}</span>`;
+    if (line.startsWith("+")) return `<span class="d-add">${esc}</span>`;
+    if (line.startsWith("-")) return `<span class="d-del">${esc}</span>`;
+    if (line.startsWith("@@")) return `<span class="d-hunk">${esc}</span>`;
+    return `<span class="d-ctx">${esc}</span>`;
+  }).join("");
+}
+
+async function selectNode(nodeId, panToNode = false) {
+  state.selectedId = nodeId;
+  const nd = state.nodeMap.get(nodeId);
+  if (!nd) return;
+  if (panToNode) centerOnNode(nodeId);
+
+  const an = activeNode(nd);
+  const insp = document.getElementById("inspector");
+  insp.classList.remove("hidden");
+  document.getElementById("insp-title").textContent = an.name;
+  document.getElementById("insp-sub").innerHTML = `
+    <span class="status-tag ${nd.status}">${nd.status.toUpperCase()}</span>
+    <span>${escapeHtml(an.source)} · ${escapeHtml(an.kind)}${an.namespace ? " · " + escapeHtml(an.namespace) : ""}</span>
+  `;
+
+  // In live serve mode, lazy-fetch yaml_diff if not yet loaded
+  if (APP_MODE === "serve" && nd.status !== "unchanged" && !nd.yaml_diff) {
+    const baseRef = document.getElementById("base-select").value;
+    const headRef = document.getElementById("head-select").value;
+    try {
+      const resp = await fetch(`/api/node?id=${encodeURIComponent(nodeId)}&base=${encodeURIComponent(baseRef)}&head=${encodeURIComponent(headRef)}`);
+      if (resp.ok) {
+        const detail = await resp.json();
+        if (detail.yaml_diff) nd.yaml_diff = detail.yaml_diff;
+      }
+    } catch (_) {}
+  }
+
+  const body = document.getElementById("insp-body");
+  const changesHtml = (nd.changes && nd.changes.length)
+    ? `<div class="section"><h4>Property Deltas</h4>${nd.changes.map(c => `<div class="delta-row">${escapeHtml(c)}</div>`).join("")}</div>`
+    : "";
+
+  const metaEntries = Object.entries(an.metadata || {})
+    .filter(([_, v]) => v !== "" && v !== null && !(Array.isArray(v) && v.length === 0) && typeof v !== "object")
+    .map(([k, v]) => `<span class="kv-chip"><strong>${escapeHtml(k)}:</strong> ${escapeHtml(v)}</span>`)
+    .join("");
+  const metaHtml = metaEntries ? `<div class="section"><h4>Metadata</h4><div class="kv-grid">${metaEntries}</div></div>` : "";
+
+  const relEdges = (state.data.edges || []).filter(e => e.edge.source === nodeId || e.edge.target === nodeId);
+  const relHtml = relEdges.length
+    ? `<div class="section"><h4>Connections &amp; Blast Radius (${relEdges.length})</h4>${relEdges.map(e => {
+        const isOut = e.edge.source === nodeId;
+        const otherId = isOut ? e.edge.target : e.edge.source;
+        const other = state.nodeMap.get(otherId);
+        const otherName = other ? activeNode(other).name : otherId;
+        const dir = isOut ? "→" : "←";
+        return `<div class="rel-item" onclick="selectNode('${otherId.replace(/'/g, "\\'")}', true)">
+          <span><strong>${dir} ${escapeHtml(otherName)}</strong></span>
+          <span class="status-tag ${e.status}">${escapeHtml(e.edge.kind)}</span>
+        </div>`;
+      }).join("")}</div>`
+    : "";
+
+  const diffHtml = `<div class="section"><h4>Normalized YAML Diff</h4><pre class="diff-box">${formatDiff(nd.yaml_diff)}</pre></div>`;
+  body.innerHTML = changesHtml + metaHtml + relHtml + diffHtml;
+  renderSidebarList(state.layout.visibleNodes);
+  scheduleDraw();
+}
+
+function applyNewData(payload, fit) {
+  state.data = payload;
+  state.nodeMap = new Map((payload.nodes || []).map(n => [n.id, n]));
+  if (state.selectedId && !state.nodeMap.has(state.selectedId)) {
+    state.selectedId = null;
+    document.getElementById("inspector").classList.add("hidden");
+  }
+  initHeaderAndSidebar();
+  rebuildLayout(fit);
+}
+
+// Pan, Zoom (cursor-centered), Hover & Click Hit-Testing
+const wrap = document.getElementById("canvas-wrap");
+let dragging = false, sx = 0, sy = 0, downX = 0, downY = 0;
+
+wrap.addEventListener("mousedown", e => {
+  dragging = true;
+  downX = e.clientX; downY = e.clientY;
+  sx = e.clientX - state.tx; sy = e.clientY - state.ty;
+  wrap.classList.add("grabbing");
+});
+
+window.addEventListener("mousemove", e => {
+  if (dragging) {
+    state.tx = e.clientX - sx;
+    state.ty = e.clientY - sy;
+    scheduleDraw();
+    return;
+  }
+  if (e.target.id === "topo-canvas") {
+    const hit = hitTestNode(e.clientX, e.clientY);
+    if (hit !== state.hoverId) {
+      state.hoverId = hit;
+      wrap.classList.toggle("pointer", Boolean(hit));
+      scheduleDraw();
+    }
+  }
+});
+
+window.addEventListener("mouseup", e => {
+  if (!dragging) return;
+  dragging = false;
+  wrap.classList.remove("grabbing");
+  const dist = Math.hypot(e.clientX - downX, e.clientY - downY);
+  if (dist < 4 && e.target.id === "topo-canvas") {
+    const hit = hitTestNode(e.clientX, e.clientY);
+    if (hit) {
+      selectNode(hit, false);
+    } else if (state.selectedId) {
+      state.selectedId = null;
+      document.getElementById("inspector").classList.add("hidden");
+      renderSidebarList(state.layout.visibleNodes);
+      scheduleDraw();
+    }
+  }
+});
+
+wrap.addEventListener("wheel", e => {
+  e.preventDefault();
+  const rect = wrap.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+  const factor = e.deltaY < 0 ? 1.1 : 0.9;
+  const nextScale = Math.min(2.4, Math.max(0.25, state.scale * factor));
+  const ratio = nextScale / state.scale;
+  state.tx = mx - (mx - state.tx) * ratio;
+  state.ty = my - (my - state.ty) * ratio;
+  state.scale = nextScale;
+  scheduleDraw();
+}, { passive: false });
+
+new ResizeObserver(() => scheduleDraw()).observe(wrap);
+
+document.querySelectorAll("#filter-bar .btn").forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll("#filter-bar .btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    state.filter = btn.dataset.filter;
+    rebuildLayout(true);
+  };
+});
+
+document.getElementById("search-box").addEventListener("input", e => {
+  state.query = e.target.value;
+  rebuildLayout(true);
+});
+
+document.getElementById("labels-btn").onclick = (e) => {
+  const modes = ["changed", "all", "none"];
+  const next = modes[(modes.indexOf(state.labelMode) + 1) % modes.length];
+  state.labelMode = next;
+  e.target.textContent = `Labels: ${next.charAt(0).toUpperCase() + next.slice(1)}`;
+  scheduleDraw();
+};
+
+document.getElementById("theme-btn").onclick = (e) => {
+  state.theme = state.theme === "light" ? "dark" : "light";
+  document.documentElement.setAttribute("data-theme", state.theme);
+  e.target.textContent = state.theme === "light" ? "Dark" : "Light";
+  scheduleDraw();
+};
+
+document.getElementById("fit-btn").onclick = () => rebuildLayout(true);
+document.getElementById("insp-close").onclick = () => {
+  state.selectedId = null;
+  document.getElementById("inspector").classList.add("hidden");
+  renderSidebarList(state.layout.visibleNodes);
+  scheduleDraw();
+};
+
+async function fetchServeDiff(fit) {
+  const baseRef = document.getElementById("base-select").value;
+  const headRef = document.getElementById("head-select").value;
+  const resp = await fetch(`/api/diff?base=${encodeURIComponent(baseRef)}&head=${encodeURIComponent(headRef)}`);
+  if (!resp.ok) return;
+  const text = await resp.text();
+  if (!fit && text === state.lastHash) return;
+  state.lastHash = text;
+  applyNewData(JSON.parse(text), fit);
+  if (state.selectedId && state.nodeMap.has(state.selectedId)) {
+    selectNode(state.selectedId, false);
+  }
+}
+
+async function init() {
+  if (APP_MODE === "serve") {
+    const sc = document.getElementById("serve-controls");
+    sc.classList.add("visible");
+    const refsResp = await fetch("/api/refs");
+    const refsInfo = await refsResp.json();
+    const baseSel = document.getElementById("base-select");
+    const headSel = document.getElementById("head-select");
+
+    (refsInfo.refs || []).forEach(r => {
+      baseSel.add(new Option(r, r));
+      headSel.add(new Option(r, r));
+    });
+    if (refsInfo.default_base) baseSel.value = refsInfo.default_base;
+    if (refsInfo.default_head) headSel.value = refsInfo.default_head;
+    if (refsInfo.mode === "dir") {
+      baseSel.disabled = true;
+      headSel.disabled = true;
+    }
+
+    baseSel.onchange = () => fetchServeDiff(true);
+    headSel.onchange = () => fetchServeDiff(true);
+    document.getElementById("refresh-btn").onclick = () => fetchServeDiff(false);
+    document.getElementById("watch-btn").onclick = (e) => {
+      state.liveWatch = !state.liveWatch;
+      e.target.classList.toggle("active", state.liveWatch);
+      e.target.textContent = state.liveWatch ? "Live: On" : "Live: Off";
+      if (state.watchTimer) clearInterval(state.watchTimer);
+      if (state.liveWatch) {
+        state.watchTimer = setInterval(() => fetchServeDiff(false), 2000);
+      }
+    };
+    await fetchServeDiff(true);
+  } else {
+    const payload = await decodeGzipBase64JSON(DIFF_GZIP_B64);
+    applyNewData(payload, true);
+  }
+}
+
+init();
+</script>
+</body>
+</html>

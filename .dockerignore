@@ -1,0 +1,35 @@
+# Version control & CI
+.git
+.gitignore
+.github
+
+# Local build & generated demo artifacts
+topodiff
+*.exe
+*.test
+*.out
+coverage.*
+dist
+demo-diff.html
+pr-diff.md
+*.diff.html
+
+# Docs, examples & scripts (not needed in container image)
+# NOTE: Do NOT ignore *.html globally — internal/render/viewer.html is embedded via //go:embed.
+examples
+scripts
+AGENT.md
+AGENTS.md
+README.md
+Makefile
+.goreleaser.yaml
+action.yml
+
+# Local env & IDE/OS clutter
+.env
+.env.*
+*.log
+.DS_Store
+Thumbs.db
+.idea
+.vscode

@@ -1,0 +1,36 @@
+services:
+  gateway:
+    image: nginx:1.25-alpine
+    ports:
+      - "8080:80"
+    depends_on:
+      - api
+    networks:
+      - edge
+
+  api:
+    image: ghcr.io/acme/api:v1.4.0
+    environment:
+      DATABASE_URL: postgres://app@db:5432/app
+      JWT_SECRET: super-secret-dev-value
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - edge
+      - internal
+
+  db:
+    image: postgres:15-alpine
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      - internal
+
+networks:
+  edge:
+  internal:
+    internal: true
+
+volumes:
+  pgdata:
