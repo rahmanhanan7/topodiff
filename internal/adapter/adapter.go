@@ -3,15 +3,17 @@ package adapter
 
 import "github.com/rahmanhanan7/topodiff/internal/ir"
 
-// ConfigDocument holds a single parsed YAML document and its source file path.
+// ConfigDocument holds a single parsed configuration document and its source file path.
 type ConfigDocument struct {
 	FilePath string
-	Content  map[string]any
+	Format   string         // "" / "yaml" | "hcl" | "tfjson" | "tfplan"
+	RawBytes []byte         // raw file bytes (used by HCL parser)
+	Content  map[string]any // parsed object map (used by YAML/JSON adapters)
 }
 
 // Adapter converts matching infrastructure configuration documents into a topology Graph.
-// To support additional formats (such as Terraform HCL/plan.json or Ansible),
-// implement Adapter and register it in DefaultAdapters.
+// To support additional formats (such as Ansible), implement Adapter and register
+// it in DefaultAdapters.
 type Adapter interface {
 	Name() string
 	CanParse(doc ConfigDocument) bool
@@ -23,6 +25,7 @@ func DefaultAdapters() []Adapter {
 	return []Adapter{
 		&KubernetesAdapter{},
 		&ComposeAdapter{},
+		&TerraformAdapter{},
 	}
 }
 

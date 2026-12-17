@@ -559,21 +559,75 @@ func extractPodSpecAndLabels(kind string, manifest map[string]any) (map[string]a
 }
 
 func redactK8sManifest(kind string, manifest map[string]any) map[string]any {
-	if kind != "Secret" {
+	if kind == "Secret" {
+		copied := cloneMap(manifest)
+		for _, field := range []string{"data", "stringData"} {
+			if m := asMap(copied[field]); m != nil {
+				redacted := make(map[string]any, len(m))
+				for k := range m {
+					redacted[k] = "<redacted>"
+				}
+				copied[field] = redacted
+			}
+		}
+		return copied
+	}
+	if !k8sWorkloadKinds[kind] {
 		return manifest
 	}
-	copied := make(map[string]any, len(manifest))
-	for k, v := range manifest {
-		copied[k] = v
+	return redactWorkloadEnv(manifest).(map[string]any)
+}
+
+func cloneMap(m map[string]any) map[string]any {
+	out := make(map[string]any, len(m))
+	for k, v := range m {
+		out[k] = v
 	}
-	for _, field := range []string{"data", "stringData"} {
-		if m := asMap(copied[field]); m != nil {
-			redacted := make(map[string]any, len(m))
-			for k := range m {
-				redacted[k] = "<redacted>"
+	return out
+}
+
+func redactWorkloadEnv(v any) any {
+	switch x := v.(type) {
+	case map[string]any:
+		out := make(map[string]any, len(x))
+		for k, val := range x {
+			if k == "env" {
+				out[k] = redactEnvSlice(val)
+			} else {
+				out[k] = redactWorkloadEnv(val)
 			}
-			copied[field] = redacted
 		}
+		return out
+	case []any:
+		out := make([]any, len(x))
+		for i, val := range x {
+			out[i] = redactWorkloadEnv(val)
+		}
+		return out
+	default:
+		return v
 	}
-	return copied
+}
+
+func redactEnvSlice(v any) any {
+	list := asSlice(v)
+	if list == nil {
+		return v
+	}
+	out := make([]any, len(list))
+	for i, item := range list {
+		ev := asMap(item)
+		if ev != nil {
+			if name := asString(ev["name"]); name != "" && isSensitiveKey(name) {
+				if _, hasVal := ev["value"]; hasVal {
+					cp := cloneMap(ev)
+					cp["value"] = "<redacted>"
+					out[i] = cp
+					continue
+				}
+			}
+		}
+		out[i] = item
+	}
+	return out
 }

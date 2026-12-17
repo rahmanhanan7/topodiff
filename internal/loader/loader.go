@@ -3,6 +3,7 @@ package loader
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -27,12 +28,44 @@ var ignoreDirs = map[string]bool{
 	".terraform":   true,
 }
 
-func isYAMLFile(path string) bool {
-	ext := strings.ToLower(filepath.Ext(path))
-	return ext == ".yml" || ext == ".yaml"
+func isSupportedConfigFile(path string, singleFileExplicit bool) bool {
+	lower := strings.ToLower(path)
+	if strings.HasSuffix(lower, ".yml") || strings.HasSuffix(lower, ".yaml") ||
+		strings.HasSuffix(lower, ".tf") || strings.HasSuffix(lower, ".tf.json") {
+		return true
+	}
+	return singleFileExplicit && strings.HasSuffix(lower, ".json")
 }
 
-func parseYAMLStream(filePath string, data []byte) ([]adapter.ConfigDocument, error) {
+func parseConfigStream(filePath string, data []byte) ([]adapter.ConfigDocument, error) {
+	lower := strings.ToLower(filePath)
+	if strings.HasSuffix(lower, ".tf") {
+		return []adapter.ConfigDocument{{
+			FilePath: filepath.ToSlash(filePath),
+			Format:   "hcl",
+			RawBytes: data,
+		}}, nil
+	}
+	if strings.HasSuffix(lower, ".tf.json") || strings.HasSuffix(lower, ".json") {
+		var obj any
+		if err := json.Unmarshal(data, &obj); err != nil {
+			return nil, fmt.Errorf("failed to parse JSON in %q: %w", filePath, err)
+		}
+		if m, ok := obj.(map[string]any); ok {
+			format := "json"
+			if strings.HasSuffix(lower, ".tf.json") {
+				format = "tfjson"
+			}
+			return []adapter.ConfigDocument{{
+				FilePath: filepath.ToSlash(filePath),
+				Format:   format,
+				RawBytes: data,
+				Content:  m,
+			}}, nil
+		}
+		return nil, nil
+	}
+
 	dec := yaml.NewDecoder(bytes.NewReader(data))
 	var docs []adapter.ConfigDocument
 	for {
@@ -47,6 +80,7 @@ func parseYAMLStream(filePath string, data []byte) ([]adapter.ConfigDocument, er
 		if m, ok := normalizeYAMLValue(obj).(map[string]any); ok {
 			docs = append(docs, adapter.ConfigDocument{
 				FilePath: filepath.ToSlash(filePath),
+				Format:   "yaml",
 				Content:  m,
 			})
 		}
@@ -89,14 +123,14 @@ func LoadFromPath(target string) (*ir.Graph, error) {
 
 	var docs []adapter.ConfigDocument
 	if !info.IsDir() {
-		if !isYAMLFile(target) {
+		if !isSupportedConfigFile(target, true) {
 			return ir.NewGraph(), nil
 		}
 		raw, err := os.ReadFile(target)
 		if err != nil {
 			return nil, err
 		}
-		parsed, err := parseYAMLStream(filepath.Base(target), raw)
+		parsed, err := parseConfigStream(filepath.Base(target), raw)
 		if err != nil {
 			return nil, err
 		}
@@ -115,7 +149,7 @@ func LoadFromPath(target string) (*ir.Graph, error) {
 			}
 			return nil
 		}
-		if isYAMLFile(d.Name()) {
+		if isSupportedConfigFile(d.Name(), false) {
 			files = append(files, p)
 		}
 		return nil
@@ -134,7 +168,7 @@ func LoadFromPath(target string) (*ir.Graph, error) {
 		if err != nil {
 			return nil, err
 		}
-		parsed, err := parseYAMLStream(rel, raw)
+		parsed, err := parseConfigStream(rel, raw)
 		if err != nil {
 			return nil, err
 		}
@@ -213,7 +247,7 @@ func LoadFromGit(repoPath, ref, subpath string) (*ir.Graph, error) {
 
 	var docs []adapter.ConfigDocument
 	for _, relPath := range lines {
-		if relPath == "" || !isYAMLFile(relPath) {
+		if relPath == "" || !isSupportedConfigFile(relPath, false) {
 			continue
 		}
 		skip := false
@@ -230,7 +264,7 @@ func LoadFromGit(repoPath, ref, subpath string) (*ir.Graph, error) {
 		if err != nil {
 			return nil, err
 		}
-		parsed, err := parseYAMLStream(relPath, content)
+		parsed, err := parseConfigStream(relPath, content)
 		if err != nil {
 			return nil, err
 		}

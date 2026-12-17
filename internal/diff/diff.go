@@ -401,6 +401,13 @@ func extractPropertyChanges(baseNode, headNode *ir.Node) []string {
 		{"min_replicas", "min_replicas"},
 		{"max_replicas", "max_replicas"},
 		{"privileged", "privileged"},
+		{"instance_type", "instance_type"},
+		{"engine", "engine"},
+		{"engine_version", "engine_version"},
+		{"cidr_block", "cidr_block"},
+		{"module_source", "source"},
+		{"version", "version"},
+		{"acl", "acl"},
 	}
 	for _, f := range scalars {
 		bv, bHas := bm[f.key]
@@ -558,7 +565,7 @@ func analyzeRisks(base, head *ir.Graph, nodeDiffs []NodeDiff) []RiskFinding {
 					NodeID:   bn.ID,
 				})
 			}
-			if bn.Kind == "volume" {
+			if bn.Kind == "volume" || bn.Kind == "tf_storage" || bn.Kind == "tf_database" {
 				risks = append(risks, RiskFinding{
 					Severity: "high",
 					Code:     "STORAGE_REMOVED",

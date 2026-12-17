@@ -1,6 +1,6 @@
 # topodiff
 
-**Visual architecture and topology diff for Kubernetes and Docker Compose.**
+**Visual architecture and topology diff for Kubernetes, Docker Compose, and Terraform.**
 
 Instead of reviewing hundreds of lines of YAML in a pull request, `topodiff` parses your infrastructure configs before and after a change, computes a structural graph diff, flags blast-radius risks, and ships as a single static binary with an embedded HiDPI Canvas UI:
 
@@ -78,8 +78,9 @@ go build -o topodiff ./cmd/topodiff
 ## Quick Start
 
 ```bash
-# 1. Compare two directories or files in terminal
+# 1. Compare two directories or files in terminal (Kubernetes, Docker Compose, or Terraform)
 topodiff diff examples/base examples/head
+topodiff diff examples/terraform/base examples/terraform/head
 
 # 2. Generate a self-contained, gzip-compressed interactive HTML viewer
 topodiff diff examples/base examples/head --format html -o demo-diff.html
@@ -106,7 +107,7 @@ topodiff git main --path deploy/ --fail-on-high-risk
 | :--- | :---: | :--- |
 | **Kubernetes** | V1 | `Deployment`, `StatefulSet`, `DaemonSet`, `Job`, `CronJob`, `Pod`, `Service` (label selector matching, `ExternalName`), `Ingress` (routes + TLS `Secret` links), `ConfigMap`, `Secret`, `PersistentVolumeClaim`, `HorizontalPodAutoscaler`, `NetworkPolicy`, dangling selector checks |
 | **Docker Compose** | V1 | `services`, `depends_on` (with conditions), `networks`, named `volumes` & bind mounts, `configs`, `secrets`, `ports`, `deploy` replicas/limits |
-| **Terraform** (`plan.json` / HCL) | Planned V2 | Plug into `internal/adapter.Adapter` using `hashicorp/hcl/v2` or `terraform-json` |
+| **Terraform** (`.tf`, `.tf.json`, `plan.json`) | V1 | `resource`, `module`, `data` traversal edges & `depends_on`, public exposure detection (`0.0.0.0/0`, public LB/S3/IP), storage/DB removal risks, secret redaction |
 | **Helm / Kustomize** | Works today | Pipe `helm template` / `kubectl kustomize` output into directories and run `topodiff diff` |
 
 ### Adding a New Format Adapter

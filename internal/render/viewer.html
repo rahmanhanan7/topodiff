@@ -140,7 +140,6 @@
   .canvas-wrap.pointer { cursor: pointer; }
   canvas#topo-canvas { width: 100%; height: 100%; display: block; }
 
-  /* Minimal Risk Alerts (only shown if risks exist) */
   .risk-bar {
     position: absolute; top: 14px; left: 14px; max-width: 340px; z-index: 5;
     display: flex; flex-direction: column; gap: 6px;
@@ -156,7 +155,6 @@
   .risk-chip.high strong { color: var(--removed); }
   .risk-chip.medium strong { color: var(--modified); }
 
-  /* Minimal Zoom Dock */
   .hud-dock {
     position: absolute; bottom: 14px; left: 14px; display: flex; align-items: center; gap: 2px;
     padding: 3px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border);
@@ -175,7 +173,6 @@
   }
   .empty-banner.visible { display: block; }
 
-  /* Focused Right Inspector */
   aside.inspector {
     width: 400px; max-width: 44vw; background: var(--surface); border-left: 1px solid var(--border);
     display: flex; flex-direction: column; min-height: 0; z-index: 15;
@@ -291,8 +288,10 @@ const DIFF_GZIP_B64 = "__DIFF_GZIP__";
 
 const KIND_PRIORITY = {
   ingress: 0,
+  tf_ingress: 0,
   k8s_service: 1,
   autoscaler: 1,
+  tf_module: 1,
   service: 2,
   deployment: 2,
   statefulset: 2,
@@ -300,11 +299,18 @@ const KIND_PRIORITY = {
   job: 2,
   cronjob: 2,
   pod: 2,
+  tf_compute: 2,
+  tf_resource: 2,
   config: 4,
   secret: 4,
   volume: 4,
   network: 4,
   external: 4,
+  tf_network: 4,
+  tf_iam: 4,
+  tf_database: 4,
+  tf_storage: 4,
+  tf_data: 4,
 };
 
 const state = {
@@ -347,6 +353,8 @@ function shortDelta(nd) {
   const an = activeNode(nd);
   if (nd.status === "added") {
     if (an.metadata?.image) return shortImage(an.metadata.image);
+    if (an.metadata?.instance_type) return an.metadata.instance_type;
+    if (an.metadata?.module_source) return an.metadata.module_source;
     if (an.metadata?.hosts?.length) return an.metadata.hosts[0];
     if (an.metadata?.storage) return an.metadata.storage;
     return "";
@@ -619,6 +627,14 @@ function sourceSVG(src, size = 14) {
       <path d="M12 2v3.5M12 18.5V22M3.3 7l3 1.7M17.7 15.3l3 1.7M3.3 17l3-1.7M17.7 8.7l3-1.7" stroke="#326CE5" stroke-width="1.9" stroke-linecap="round"/>
     </svg>`;
   }
+  if (src === "terraform") {
+    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none">
+      <polygon points="9,3.5 14.5,6.7 14.5,13 9,9.8" fill="#7B42BC"/>
+      <polygon points="15.5,6.7 21,3.5 21,9.8 15.5,13" fill="#5C4EE5"/>
+      <polygon points="9,11 14.5,14.2 14.5,20.5 9,17.3" fill="#7B42BC"/>
+      <polygon points="3,6.7 8.2,9.8 8.2,16 3,12.9" fill="#7B42BC" opacity="0.85"/>
+    </svg>`;
+  }
   return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none">
     <rect x="4" y="4" width="16" height="16" rx="4" stroke="#64748b" stroke-width="2"/>
     <circle cx="12" cy="12" r="2.5" fill="#64748b"/>
@@ -661,6 +677,22 @@ function drawSourceIcon(ctx, src, x, y, size) {
       ctx.lineTo(12 + Math.cos(a) * 10.5, 12 + Math.sin(a) * 10.5);
       ctx.stroke();
     }
+  } else if (src === "terraform") {
+    const poly = (pts, color, alpha = 1) => {
+      ctx.save();
+      ctx.globalAlpha = ctx.globalAlpha * alpha;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    };
+    poly([[9, 3.5], [14.5, 6.7], [14.5, 13], [9, 9.8]], "#7B42BC");
+    poly([[15.5, 6.7], [21, 3.5], [21, 9.8], [15.5, 13]], "#5C4EE5");
+    poly([[9, 11], [14.5, 14.2], [14.5, 20.5], [9, 17.3]], "#7B42BC");
+    poly([[3, 6.7], [8.2, 9.8], [8.2, 16], [3, 12.9]], "#7B42BC", 0.85);
   } else {
     ctx.strokeStyle = "#64748b";
     ctx.lineWidth = 2;
@@ -745,7 +777,7 @@ function drawCanvas() {
     ctx.fillText(gb.title.toUpperCase(), gb.x + 34, gb.y + 22);
   }
 
-  // 2. Edges (labels appear only on hover or selection so canvas stays calm)
+  // 2. Edges
   const pendingLabels = [];
   for (const ed of edges) {
     const sp = pos.get(ed.edge.source);
@@ -797,7 +829,7 @@ function drawCanvas() {
     }
   }
 
-  // 3. Clean Minimal Node Cards (kind + name + 1-line delta)
+  // 3. Node Cards
   for (const nd of nodes) {
     const p = pos.get(nd.id);
     const an = activeNode(nd);
@@ -830,22 +862,19 @@ function drawCanvas() {
 
     const delta = shortDelta(nd);
 
-    // Line 1: Kind (+ status if changed) + subtle source icon on top-right
     ctx.font = "600 10px Inter, system-ui, sans-serif";
     ctx.fillStyle = nd.status === "unchanged" ? cMuted : statusColor;
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
-    const kindStr = an.kind.replace("_", " ").toUpperCase();
+    const kindStr = an.kind.replaceAll("_", " ").toUpperCase();
     const topLabel = nd.status === "unchanged" ? kindStr : `${kindStr} · ${nd.status.toUpperCase()}`;
     ctx.fillText(truncateText(ctx, topLabel, p.w - 36), p.x + 14, delta ? p.y + 17 : p.y + 22);
     drawSourceIcon(ctx, an.source, p.x + p.w - 22, delta ? p.y + 11 : p.y + 15, 12);
 
-    // Line 2: Component Name
     ctx.font = "600 13.5px Inter, system-ui, sans-serif";
     ctx.fillStyle = cText;
     ctx.fillText(truncateText(ctx, an.name, p.w - 26), p.x + 14, delta ? p.y + 36 : p.y + 42);
 
-    // Line 3: Concise delta (only if present)
     if (delta) {
       ctx.font = "500 11px Inter, system-ui, sans-serif";
       ctx.fillStyle = cMuted;
@@ -855,7 +884,7 @@ function drawCanvas() {
     ctx.restore();
   }
 
-  // Edge labels for focused node only
+  // Edge labels for focused node
   ctx.font = "600 10px Inter, system-ui, sans-serif";
   for (const lbl of pendingLabels) {
     const shortTxt = truncateText(ctx, lbl.text, 150);
@@ -949,11 +978,11 @@ async function selectNode(nodeId, panToNode = false) {
   state.selectedId = nodeId;
   const nd = state.nodeMap.get(nodeId);
   if (!nd) return;
-  if (panToNode) centerOnNode(nodeId);
 
   const an = activeNode(nd);
   const insp = document.getElementById("inspector");
   insp.classList.remove("hidden");
+  if (panToNode) centerOnNode(nodeId);
   document.getElementById("insp-title").textContent = an.name;
   document.getElementById("insp-sub").innerHTML = `
     <span class="status-pill ${nd.status}">${nd.status.toUpperCase()}</span>
@@ -999,6 +1028,7 @@ async function selectNode(nodeId, panToNode = false) {
   body.querySelectorAll(".rel-item").forEach(el => {
     el.onclick = () => selectNode(el.dataset.nodeId, true);
   });
+
   const copyEl = document.getElementById("copy-diff-btn");
   if (copyEl) {
     copyEl.onclick = async () => {

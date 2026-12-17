@@ -92,3 +92,31 @@ func TestAllRenderersAndGzipHTMLPayload(t *testing.T) {
 		t.Fatalf("unexpected decoded viewer payload: %+v", decoded)
 	}
 }
+
+func TestViewerHTMLIntegrity(t *testing.T) {
+	if strings.Count(viewerHTML, "<style>") != 1 || strings.Count(viewerHTML, "</style>") != 1 {
+		t.Fatal("viewer.html must contain exactly one <style>...</style> block")
+	}
+	if strings.Count(viewerHTML, "<script>") != 1 || strings.Count(viewerHTML, "</script>") != 1 {
+		t.Fatal("viewer.html must contain exactly one <script>...</script> block")
+	}
+
+	styleEnd := strings.Index(viewerHTML, "</style>")
+	scriptStart := strings.Index(viewerHTML, "<script>")
+	scriptEnd := strings.Index(viewerHTML, "</script>")
+	if !(styleEnd < scriptStart && scriptStart < scriptEnd) {
+		t.Fatal("invalid <style>/<script> ordering in viewer.html")
+	}
+
+	stylePart := viewerHTML[:styleEnd]
+	if strings.Contains(stylePart, "const ") || strings.Contains(stylePart, "function ") {
+		t.Fatal("JS code found inside <style> block in viewer.html")
+	}
+
+	scriptPart := viewerHTML[scriptStart:scriptEnd]
+	for _, sym := range []string{"const KIND_PRIORITY", "function drawSourceIcon(", "function sourceSVG(", "function drawCanvas(", "async function init()"} {
+		if c := strings.Count(scriptPart, sym); c != 1 {
+			t.Fatalf("expected %q to appear exactly once in <script>, found %d", sym, c)
+		}
+	}
+}

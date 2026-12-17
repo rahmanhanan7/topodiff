@@ -11,7 +11,7 @@
 - A zero-CDN, self-contained interactive HTML topology diff viewer (`//go:embed`)
 - Deterministic JSON for CI gates (`--fail-on-high-risk` exits with code `2`)
 
-**Tech Stack:** Go (`go.mod` module `github.com/rahmanhanan7/topodiff`), single external dependency `gopkg.in/yaml.v3`.  
+**Tech Stack:** Go (`go.mod` module `github.com/rahmanhanan7/topodiff`, Go 1.25), `gopkg.in/yaml.v3`, and `github.com/hashicorp/hcl/v2`.  
 **GitHub Remote:** `git@github.com:rahmanhanan7/topodiff.git` (not yet initialized/pushed locally).
 
 ---
@@ -32,7 +32,8 @@
 | `internal/adapter/adapter.go` | `Adapter` interface, `DefaultAdapters()`, and `ParseDocuments()` dispatcher |
 | `internal/adapter/compose.go` | Docker Compose adapter (`services`, `depends_on`, `networks`, named/bind `volumes`, `configs`, `secrets`) |
 | `internal/adapter/kubernetes.go` | Kubernetes multi-doc + `List` adapter (workloads, `Service` selector matching, `Ingress` routes & TLS secrets, `ConfigMap`, `Secret`, `PVC`, `HPA`, `NetworkPolicy`) |
-| `internal/loader/loader.go` | Recursive `.yml`/`.yaml` file loader, read-only Git loader (`git ls-tree` + `git show`), `ListGitRefs`, recursive YAML map key normalization |
+| `internal/adapter/terraform.go` | Terraform adapter for `.tf` (HCL v2), `.tf.json`, and `terraform show -json` plans (extracts `resource`, `module`, `data` traversals, `depends_on`, public exposure, and secret redaction) |
+| `internal/loader/loader.go` | Recursive `.yml`/`.yaml`/`.tf`/`.tf.json` loader (and explicit `plan.json`), read-only Git loader (`git ls-tree` + `git show`), `ListGitRefs`, recursive YAML map key normalization |
 | `internal/diff/diff.go` | `Compare()`, property delta extraction, common-prefix/suffix trimmed LCS `unifiedDiff()`, and blast-radius risk analysis |
 | `internal/render/terminal.go` | ANSI terminal summary renderer (`NO_COLOR` aware) |
 | `internal/render/mermaid.go` | Mermaid `flowchart LR` and GitHub PR Markdown (`PRMarkdown`) renderer |
@@ -47,7 +48,7 @@
 ---
 
 ## 3. Core Invariants (Do Not Break)
-1. **Secret Redaction:** Kubernetes `Secret` (`data`, `stringData`) and sensitive Docker Compose `environment` keys (`password`, `secret`, `token`, `key`, `credential`, `private`) must always be redacted to `<redacted>` during parsing so secrets never appear in `Node.Raw`, JSON output, or `viewer.html`.
+1. **Secret Redaction:** Kubernetes `Secret` (`data`, `stringData`), sensitive inline Kubernetes container `env[].value` entries, sensitive Docker Compose `environment` keys, and sensitive Terraform attributes (`password`, `secret`, `token`, `key`, `credential`, `private`) must always be redacted to `<redacted>` during parsing so secrets never appear in `Node.Raw`, JSON output, or `viewer.html`.
 2. **Intermixed CLI Flags:** Keep `parseIntermixed` in `cmd/topodiff/main.go` so users can pass flags either before or after positional arguments (e.g., `topodiff diff base head --format html -o out.html`).
 3. **Read-Only Git Diffing:** `loader.LoadFromGit` uses `git ls-tree` and `git show` only—never `git checkout` or mutate the user's working tree.
 4. **Orphaned Dependency Check:** In `internal/diff/diff.go`, `ORPHANED_DEPENDENCY` must only fire when a surviving node in `head` **still** references the removed node (via an edge in `head.Edges` or an unchanged `selects` selector)—never when the caller cleanly removed the reference in the same change.
@@ -75,4 +76,9 @@ go build -o topodiff ./cmd/topodiff
 - **Release & Packaging Setup:** Aligned module path to `github.com/rahmanhanan7/topodiff` (`go 1.23`), added `-ldflags "-X main.version=..."` support, `.goreleaser.yaml`, `.github/workflows/release.yml` (GitHub Releases + `ghcr.io` multi-arch Docker), `Dockerfile` + `.dockerignore`, reusable `action.yml`, and `scripts/install.sh`.
 - **Web App UI Overhaul (`feat/ui-overhaul`):** Simplified `viewer.html` to a distraction-free full-bleed HiDPI `<canvas>` web app (clean header with segmented status filters, calm 3-line cards with 4px status accent bar, staggered multi-port edges with labels only on hover/selection, compact floating risk alerts, minimal zoom HUD, and focused right inspector with Changes, Connections, and YAML Diff).
 - **Code Review Fixes & Coverage:** Replaced inline `onclick` handlers in `viewer.html` with `data-node-id` listeners, added top clearance in `fitView()` for `.risk-bar`, fixed `server.go` empty `?base=` fallback and `dir`-mode snapshot caching for `/api/node`, and added direct unit tests for `internal/ir` and `internal/loader` plus server edge cases.
-- **Ecosystem Logos (`viewer.html`):** Added inline vector logos for Docker Compose and Kubernetes in the top bar (clickable stack filter pills), swimlane headers, node cards, and inspector header.
+- **Ecosystem Logos (`viewer.html`):** Added inline vector logos for Docker Compose, Kubernetes, and Terraform in the top bar (clickable stack filter pills), swimlane headers, node cards, and inspector header.
+- **Terraform Adapter (`feat/terraform`):** Added `internal/adapter/terraform.go` using `github.com/hashicorp/hcl/v2` to parse `.tf`, `.tf.json`, and `terraform show -json` plans; extracts resource/module/data dependency edges, `depends_on`, public exposure (`0.0.0.0/0`, public LB/S3/IP), storage destruction risks (`tf_storage`/`tf_database`), and scalar deltas (`instance_type`, `engine_version`, `version`, etc.), plus `examples/terraform/`.
+- **Viewer Integrity Fix & Full Codebase Review:** Rewrote corrupted `viewer.html` cleanly and added `TestViewerHTMLIntegrity` in `render_test.go` (verifies single `<style>`/`<script>` blocks and no JS inside CSS); added inline K8s container `env` secret redaction in `kubernetes.go`; fixed `centerOnNode` ordering after opening `#inspector`.
+- **Ecosystem Logos (`viewer.html`):** Added inline vector logos for Docker Compose, Kubernetes, and Terraform in the top bar (clickable stack filter pills), swimlane headers, node cards, and inspector header.
+- **Terraform Adapter (`feat/terraform`):** Added `internal/adapter/terraform.go` using `github.com/hashicorp/hcl/v2` to parse `.tf`, `.tf.json`, and `terraform show -json` plans; extracts resource/module/data dependency edges, `depends_on`, public exposure (`0.0.0.0/0`, public LB/S3/IP), storage destruction risks (`tf_storage`/`tf_database`), and scalar deltas (`instance_type`, `engine_version`, `version`, etc.), plus `examples/terraform/`.
+- **Viewer Integrity Fix & Full Codebase Review:** Rewrote corrupted `viewer.html` cleanly and added `TestViewerHTMLIntegrity` in `render_test.go` (verifies single `<style>`/`<script>` blocks and no JS inside CSS); added inline K8s container `env` secret redaction in `kubernetes.go`; fixed `centerOnNode` ordering after opening `#inspector`.
